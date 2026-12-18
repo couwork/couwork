@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.38 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.39 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -749,7 +749,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.38</span>
+        <span class="brand-ver" id="appVersionBadge">v1.39</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -964,7 +964,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v1.38')
+      .setTitle('CouWork v1.39')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1120,7 +1120,16 @@ function apiPushAll(payload) {
         </div>
 
         <div class="form-grid">
-          <!-- Center Category -->
+          <div class="form-group full" style="margin-bottom:6px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+            <span class="form-label" style="margin:0;">센터 선택 인터페이스</span>
+            <div class="toggle-group" id="centerInterfaceToggle">
+              <button type="button" class="toggle-btn active" id="btnCenterUiAll" data-center-ui="all">1. 전체 센터구분</button>
+              <button type="button" class="toggle-btn" id="btnCenterUiScoped" data-center-ui="scoped">2. 구분별 센터목록</button>
+            </div>
+          </div>
+        </div>
+        <!-- Center Category -->
           <div class="form-group">
             <label class="form-label" for="workCenterType">센터구분</label>
             <select id="workCenterType" class="form-control">
@@ -1140,6 +1149,9 @@ function apiPushAll(payload) {
               <span>근무센터 (코드순 검색)</span>
               <button type="button" class="btn-outline btn-sm" id="btnOpenCenterModal" style="padding:1px 6px; font-size:11px; border-radius:6px;">센터추가수정</button>
             </label>
+            <select id="workCenterScopedSelect" class="form-control" style="display:none; margin-bottom:4px;">
+              <option value="">-- 구분 내 센터 선택 --</option>
+            </select>
             <input type="text" id="workCenterSearch" class="form-control" placeholder="센터명 또는 코드 입력 (예: INC11)" autocomplete="off" />
             <div class="search-dropdown" id="centerSearchDropdown"></div>
             <div class="quick-btn-row" id="recentCentersRow"></div>
@@ -1379,7 +1391,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.38';
+      const APP_VERSION = '1.39';
 
       /* ==========================================================
          1. SECURITY & UTILITY HELPERS
@@ -2106,6 +2118,7 @@ function apiPushAll(payload) {
         annualYear: 2026,
         settingsYear: 2026,
         centerTab: 'active',
+        centerInputMode: 'all',
         centers: [],
         settings: {
           annualLeaveDay: 15,
@@ -3519,6 +3532,49 @@ function apiPushAll(payload) {
         });
       }
 
+      function populateScopedCenterSelect(selectedCode = '') {
+        const sel = document.getElementById('workCenterScopedSelect');
+        if (!sel) return;
+        const typeVal = document.getElementById('workCenterType').value;
+        const list = state.centers
+          .filter((c) => typeVal === 'ALL' ? true : inferCenterType(c) === typeVal)
+          .sort((a, b) => (a.code || '').localeCompare(b.code || '', 'en'));
+        const mode = state.settings.centerDisplayMode || 'ko';
+        sel.innerHTML = '<option value="">-- 구분 내 센터 선택 (' + list.length + '개) --</option>' +
+          list.map((c) => {
+            const label = mode === 'en' ? `${c.code} (${c.name})` : `${c.name} (${c.code})`;
+            return `<option value="${escapeHtml(c.code)}">${escapeHtml(label)}</option>`;
+          }).join('');
+        if (selectedCode && list.some((c) => c.code === selectedCode)) {
+          sel.value = selectedCode;
+        } else {
+          sel.value = '';
+        }
+      }
+
+      function setCenterInputMode(mode, opts = {}) {
+        state.centerInputMode = mode === 'scoped' ? 'scoped' : 'all';
+        const btnAll = document.getElementById('btnCenterUiAll');
+        const btnScoped = document.getElementById('btnCenterUiScoped');
+        const scopedSel = document.getElementById('workCenterScopedSelect');
+        const searchInp = document.getElementById('workCenterSearch');
+        const typeSel = document.getElementById('workCenterType');
+
+        if (btnAll) btnAll.classList.toggle('active', state.centerInputMode === 'all');
+        if (btnScoped) btnScoped.classList.toggle('active', state.centerInputMode === 'scoped');
+
+        if (state.centerInputMode === 'all') {
+          if (!opts.preserveType) typeSel.value = 'ALL';
+          if (scopedSel) scopedSel.style.display = 'none';
+          if (searchInp) searchInp.style.display = '';
+        } else {
+          if (typeSel.value === 'ALL') typeSel.value = '상온';
+          populateScopedCenterSelect(searchInp?.dataset?.selectedCode || '');
+          if (scopedSel) scopedSel.style.display = '';
+          if (searchInp) searchInp.style.display = 'none';
+        }
+      }
+
       function openWorkModal(dateStr) {
         const targetDate = dateStr || `${state.calYear}-${pad2(state.calMonth + 1)}-18`;
         document.getElementById('workDate').value = targetDate;
@@ -3542,7 +3598,8 @@ function apiPushAll(payload) {
         if (existing) {
           state.editingRecord = existing;
           delBtn.style.display = 'inline-flex';
-          document.getElementById('workCenterType').value = (existing.centerType === 'CLS_Camp' ? 'CLS_FC' : (existing.centerType || 'CFS_신선'));
+          document.getElementById('workCenterType').value = (existing.centerType === 'CLS_Camp' ? 'CLS_FC' : (existing.centerType || '상온'));
+          setCenterInputMode(state.centerInputMode, { preserveType: true });
           searchInput.value = existing.centerName ? `${existing.centerName} (${existing.centerCode || ''})` : (existing.centerCode || '');
           searchInput.dataset.selectedCode = existing.centerCode || '';
           searchInput.dataset.selectedName = existing.centerName || '';
@@ -3584,6 +3641,8 @@ function apiPushAll(payload) {
           searchInput.dataset.selectedCode = '';
           searchInput.dataset.selectedName = '';
           document.getElementById('workDetail').value = '';
+          document.getElementById('workCenterType').value = 'ALL';
+          setCenterInputMode('all', { preserveType: true });
           document.getElementById('workIsHoliday').checked = (KR_HOLIDAYS[Number(dateStr.split('-')[0])] || []).includes(dateStr);
           document.getElementById('workIncentive').value = 0;
           document.getElementById('workTransport').value = 0;
@@ -3787,6 +3846,35 @@ function apiPushAll(payload) {
           loadDateIntoWorkForm(nextStr);
         });
 
+        document.getElementById('btnCenterUiAll').addEventListener('click', () => {
+          setCenterInputMode('all');
+          applyDefaultTimesForSelection();
+          calculateWorkDraft();
+        });
+        document.getElementById('btnCenterUiScoped').addEventListener('click', () => {
+          setCenterInputMode('scoped');
+          applyDefaultTimesForSelection();
+          calculateWorkDraft();
+        });
+        document.getElementById('workCenterScopedSelect').addEventListener('change', (e) => {
+          const code = e.target.value;
+          const picked = state.centers.find((c) => c.code === code);
+          if (picked) {
+            const mode = state.settings.centerDisplayMode || 'ko';
+            searchInput.value = mode === 'en' ? picked.code : `${picked.name} (${picked.code})`;
+            searchInput.dataset.selectedCode = picked.code;
+            searchInput.dataset.selectedName = picked.name;
+            applyArcProcessIfNeeded(picked);
+          } else {
+            searchInput.value = '';
+            searchInput.dataset.selectedCode = '';
+            searchInput.dataset.selectedName = '';
+          }
+          renderRecentCentersQuickButtons(document.getElementById('workDate').value);
+          applyDefaultTimesForSelection();
+          calculateWorkDraft();
+        });
+
         ['workCenterType', 'workShift', 'workProcess'].forEach((id) => {
           document.getElementById(id).addEventListener('change', () => {
             if (id === 'workCenterType') {
@@ -3800,6 +3888,9 @@ function apiPushAll(payload) {
                 searchInput.value = '';
                 searchInput.dataset.selectedCode = '';
                 searchInput.dataset.selectedName = '';
+              }
+              if (state.centerInputMode === 'scoped') {
+                populateScopedCenterSelect(searchInput.dataset.selectedCode || '');
               }
             }
             applyDefaultTimesForSelection();
