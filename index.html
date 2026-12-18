@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.60 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.61 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -844,7 +844,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.60</span>
+        <span class="brand-ver" id="appVersionBadge">v1.61</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -923,7 +923,7 @@
         <ul>
           <li>사원님들 개인 데이터는 개인 구글 계정및 로컬(사용PC, Mobile 기기)에 저장되며, 본인이외에는 열람할 수 없습니다.</li>
           <li>couwork는 개발목업이며, 데이터 보존을 책임지지않습니다.</li>
-          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-18 23:23 KST</span></li>
+          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-18 23:27 KST</span></li>
         </ul>
       </footer>
     </section>
@@ -1076,7 +1076,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v1.60')
+      .setTitle('CouWork v1.61')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1659,8 +1659,11 @@ function apiPushAll(payload) {
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" id="btnCancelExtraWork">취소</button>
-        <button type="button" class="btn btn-primary" id="btnSaveExtraWork">추가근무 저장</button>
+        <button type="button" class="btn btn-danger" id="btnDeleteExtraWork" style="display:none;">추가근무 삭제</button>
+        <div style="display:flex; gap:8px; margin-left:auto;">
+          <button type="button" class="btn btn-secondary" id="btnCancelExtraWork">취소</button>
+          <button type="button" class="btn btn-primary" id="btnSaveExtraWork">추가근무 저장</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1699,7 +1702,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.60';
+      const APP_VERSION = '1.61';
 
       function escapeHtml(str) {
         if (str === null || str === undefined) return '';
@@ -2696,7 +2699,7 @@ function apiPushAll(payload) {
           weekGroups.forEach((shifts) => {
             if (shifts.length >= 5) {
               const sumPay = shifts.reduce((s, x) => s + (Number(x.basePay) || 0) + (Number(x.extraPay) || 0), 0);
-              const perShift = Math.round((sumPay / shifts.length) / shifts.length);
+              const perShift = Math.round(sumPay / shifts.length);
               const accrualMonth = shifts[4].date.slice(0, 7);
               shifts.forEach((x) => { x.weeklyHolidayAllowance = perShift; x.weeklyHolidayAccrualMonth = accrualMonth; });
             } else {
@@ -2926,12 +2929,15 @@ function apiPushAll(payload) {
       function renderMonthlyStats(year, month, allRecords) {
         const ymKey = `${year}-${pad2(month + 1)}`;
         const monthRecs = allRecords.filter((r) => r && typeof r.date === 'string' && r.date.startsWith(`${ymKey}-`));
-        const totalHours = monthRecs.reduce((s, r) => s + (Number(r.actualHours) || 0), 0);
+        const sumRecordExtras = (r, field) => Array.isArray(r.extraShifts)
+          ? r.extraShifts.reduce((acc, ex) => acc + (Number(ex && ex[field]) || 0), 0)
+          : 0;
+        const totalHours = monthRecs.reduce((s, r) => s + (Number(r.actualHours) || 0) + sumRecordExtras(r, 'actualHours'), 0);
         const totalWeeklyHoliday = allRecords
           .filter((r) => (r.weeklyHolidayAccrualMonth || getWeeklyHolidayAccrualMonth(r)) === ymKey)
           .reduce((s, r) => s + (Number(r.weeklyHolidayAllowance) || 0), 0);
-        const totalGross = monthRecs.reduce((s, r) => s + (Number(r.grossPay) || 0), 0) + totalWeeklyHoliday;
-        const totalNet = monthRecs.reduce((s, r) => s + (Number(r.netPay) || 0), 0) + totalWeeklyHoliday;
+        const totalGross = monthRecs.reduce((s, r) => s + (Number(r.grossPay) || 0) + sumRecordExtras(r, 'grossPay'), 0) + totalWeeklyHoliday;
+        const totalNet = monthRecs.reduce((s, r) => s + (Number(r.netPay) || 0) + sumRecordExtras(r, 'netPay'), 0) + totalWeeklyHoliday;
 
         document.getElementById('monthlyStatsGrid').innerHTML = `
           <div class="stat-box"><div class="stat-label">월간 총 근무시간</div><div class="stat-value">${totalHours.toFixed(1)}시간</div><div class="stat-note">총 ${monthRecs.length}일 근무</div></div>
@@ -3068,10 +3074,11 @@ function apiPushAll(payload) {
         const yearRecords = allRecordsForYear.filter((r) => r.date.startsWith(`${y}-`));
         const workedDays = yearRecords.length;
         const ratePct = Math.min(100, Number(((workedDays / scheduledDays) * 100).toFixed(1)));
-        const totalHrs = yearRecords.reduce((s, r) => s + (Number(r.actualHours) || 0), 0);
+        const sumEx = (r, f) => Array.isArray(r.extraShifts) ? r.extraShifts.reduce((a, e) => a + (Number(e && e[f]) || 0), 0) : 0;
+        const totalHrs = yearRecords.reduce((s, r) => s + (Number(r.actualHours) || 0) + sumEx(r, 'actualHours'), 0);
         const yearWkTotal = allRecordsForYear.filter((r) => (r.weeklyHolidayAccrualMonth || getWeeklyHolidayAccrualMonth(r)).startsWith(`${y}-`)).reduce((s, r) => s + (Number(r.weeklyHolidayAllowance) || 0), 0);
-        const totalGross = yearRecords.reduce((s, r) => s + (Number(r.grossPay) || 0), 0) + yearWkTotal;
-        const totalNet = yearRecords.reduce((s, r) => s + (Number(r.netPay) || 0), 0) + yearWkTotal;
+        const totalGross = yearRecords.reduce((s, r) => s + (Number(r.grossPay) || 0) + sumEx(r, 'grossPay'), 0) + yearWkTotal;
+        const totalNet = yearRecords.reduce((s, r) => s + (Number(r.netPay) || 0) + sumEx(r, 'netPay'), 0) + yearWkTotal;
 
         document.getElementById('annualSummaryTop').innerHTML = `
           <div class="stat-box"><div class="stat-label">소정근무일</div><div class="stat-value">${scheduledDays}일</div><div class="stat-note">${totalYearDays}일 - 주말(104) - 평일공휴일(${weekdayHolidays})</div></div>
@@ -3091,10 +3098,10 @@ function apiPushAll(payload) {
           }
           const mKey = `${y}-${pad2(idx + 1)}`;
           const mRecs = yearRecords.filter((r) => r.date.startsWith(`${mKey}-`));
-          const mHrs = mRecs.reduce((s, r) => s + (Number(r.actualHours) || 0), 0);
+          const mHrs = mRecs.reduce((s, r) => s + (Number(r.actualHours) || 0) + sumEx(r, 'actualHours'), 0);
           const mWk = allRecordsForYear.filter((r) => (r.weeklyHolidayAccrualMonth || getWeeklyHolidayAccrualMonth(r)) === mKey).reduce((s, r) => s + (Number(r.weeklyHolidayAllowance) || 0), 0);
-          const mGross = mRecs.reduce((s, r) => s + (Number(r.grossPay) || 0), 0) + mWk;
-          const mNet = mRecs.reduce((s, r) => s + (Number(r.netPay) || 0), 0) + mWk;
+          const mGross = mRecs.reduce((s, r) => s + (Number(r.grossPay) || 0) + sumEx(r, 'grossPay'), 0) + mWk;
+          const mNet = mRecs.reduce((s, r) => s + (Number(r.netPay) || 0) + sumEx(r, 'netPay'), 0) + mWk;
           const mRank = rankCenters(mRecs).map((c) => `${c.label} (${c.days}일)`).join(', ') || '-';
           return `<tr><td><strong>${idx + 1}월</strong></td><td>${mRecs.length}일</td><td>${mScheduled}일</td><td>${mHrs.toFixed(1)}h</td><td>${formatWon(mGross)}</td><td>${formatWon(mNet)}</td><td>${escapeHtml(mRank)}</td></tr>`;
         }).join('');
@@ -3650,6 +3657,8 @@ function apiPushAll(payload) {
 
           document.getElementById('extraWorkModalTitle').textContent =
             editingExtraIndex !== null ? `추가근무 수정 (#${editingExtraIndex + 1})` : '추가근무 입력';
+          const delExtraBtn = document.getElementById('btnDeleteExtraWork');
+          if (delExtraBtn) delExtraBtn.style.display = editingExtraIndex !== null ? 'inline-flex' : 'none';
           document.getElementById('extraWorkDate').value = dateStr;
 
           if (target) {
@@ -3817,6 +3826,19 @@ function apiPushAll(payload) {
         ['extraStartTime', 'extraEndTime', 'extraShift', 'extraCenterSearch', 'extraIncentive', 'extraTransport', 'extraGrossPay'].forEach((id) => {
           document.getElementById(id)?.addEventListener('input', recalcExtraDraft);
           document.getElementById(id)?.addEventListener('change', recalcExtraDraft);
+        });
+        document.getElementById('btnDeleteExtraWork')?.addEventListener('click', () => {
+          const dateStr = document.getElementById('extraWorkDate').value;
+          if (!dateStr || editingExtraIndex === null) return;
+          const current = getRecordByDate(dateStr);
+          if (!current || !Array.isArray(current.extraShifts)) return;
+          current.extraShifts.splice(editingExtraIndex, 1);
+          editingExtraIndex = null;
+          upsertRecord(current);
+          renderExtraShiftsBox(current);
+          renderCalendar();
+          document.getElementById('extraWorkModalBackdrop').classList.remove('open');
+          showToast('추가근무가 삭제되었습니다.', 'success');
         });
         document.getElementById('btnSaveExtraWork')?.addEventListener('click', () => {
           const dateStr = document.getElementById('extraWorkDate').value;
@@ -4066,6 +4088,9 @@ function apiPushAll(payload) {
             memo: document.getElementById('workMemo').value.trim()
           };
 
+          if (state.editingRecord && Array.isArray(state.editingRecord.extraShifts) && state.editingRecord.extraShifts.length > 0) {
+            record.extraShifts = state.editingRecord.extraShifts;
+          }
           upsertRecord(record);
           recalculateWeeklyHolidayAcrossMonths(getYYMM(dateStr));
           closeWorkModal();
@@ -4359,6 +4384,14 @@ function apiPushAll(payload) {
         }
       }
 
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const openModals = Array.from(document.querySelectorAll('.modal-backdrop.open'));
+        const topModal = openModals[openModals.length - 1];
+        if (!topModal) return;
+        if (topModal.id === 'confirmModalBackdrop') closeConfirm(false);
+        else topModal.classList.remove('open');
+      });
       init();
     })();
   </script>
