@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.39 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.40 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -749,7 +749,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.39</span>
+        <span class="brand-ver" id="appVersionBadge">v1.40</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -964,7 +964,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v1.39')
+      .setTitle('CouWork v1.40')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1391,7 +1391,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.39';
+      const APP_VERSION = '1.40';
 
       /* ==========================================================
          1. SECURITY & UTILITY HELPERS
@@ -2088,6 +2088,7 @@ function apiPushAll(payload) {
         { centerType: 'CFS_신선', shift: '심야조', procGroup: 'HUB', start: '21:00', end: '06:00', base: 121785, holiday: 164145 },
         { centerType: 'CFS_신선', shift: '심야숏', procGroup: 'HUB', start: '21:00', end: '02:00', base: 66188, holiday: 90016 },
         { centerType: 'CFS_신선', shift: '오후조', procGroup: 'GENERAL', start: '17:30', end: '02:30', base: 106498, holiday: 148058 },
+        { centerType: 'CFS_신선', shift: '오후조', procGroup: 'HUB', start: '17:30', end: '02:30', base: 108548, holiday: 150980 },
         { centerType: 'CFS_신선', shift: '오후조', procGroup: 'GENERAL', start: '15:00', end: '00:00', base: 93510, holiday: 135070 },
         { centerType: 'CFS_신선', shift: '심야조', procGroup: 'GENERAL', start: '20:00', end: '06:00', base: 135070, holiday: 176630 },
         { centerType: 'CFS_신선', shift: '오후조', procGroup: 'HUB', start: '17:30', end: '02:30', base: 108548, holiday: 150980 },
@@ -3494,11 +3495,11 @@ function apiPushAll(payload) {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'quick-chip' + (curStart === t ? ' active' : '');
-          btn.textContent = (centerType === 'CFS_신선' && shift === '오후조' && pairMap[t]) ? `${t}→${pairMap[t]}` : t;
+          btn.textContent = (mappedQtType === 'CFS_신선' && shift === '오후조' && pairMap[t]) ? `${t}→${pairMap[t]}` : t;
           btn.addEventListener('click', () => {
             document.getElementById('workStartTime').value = t;
             state.baseStartTime = t;
-            if (centerType === 'CFS_신선' && shift === '오후조' && pairMap[t]) {
+            if (mappedQtType === 'CFS_신선' && shift === '오후조' && pairMap[t]) {
               const pairedEnd = pairMap[t];
               document.getElementById('workEndTime').value = pairedEnd;
               state.baseEndTime = pairedEnd;
