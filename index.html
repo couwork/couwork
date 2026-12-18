@@ -830,6 +830,7 @@
             <thead>
               <tr>
                 <th>월</th>
+                <th>소정근무일</th>
                 <th>근무일</th>
                 <th>총 근무시간</th>
                 <th>총 세전</th>
@@ -1741,6 +1742,14 @@
         { corp: 'CFS', region: '경기', name: '곤지암1', code: 'GON1', temp: '신선' },
         { corp: 'CFS', region: '경기', name: '곤지암2', code: 'GON2', temp: '상온' },
         { corp: 'CFS', region: '경기', name: '성남2', code: 'SEN2', temp: '신선' },
+        { corp: 'CFS', region: '경기', name: '성남3', code: 'SEN3', temp: '신선' },
+        { corp: 'CFS', region: '경기', name: '용인6', code: 'YON6', temp: '신선(수박)' },
+        { corp: 'CFS', region: '인천', name: '인천40', code: 'INC40', temp: '신선(수박)' },
+        { corp: 'CFS', region: '인천', name: '인천44', code: 'INC44', temp: '신선(선물)' },
+        { corp: 'CFS', region: '인천', name: '인천48', code: 'INC48', temp: '신선(수박)' },
+        { corp: 'CFS', region: '경기', name: '양주1', code: 'YAJ1', temp: '신선' },
+        { corp: 'CFS', region: '경기', name: '양주2', code: 'YAJ2', temp: '상온반품' },
+        { corp: 'CFS', region: '경기', name: '양주4', code: 'YAJ4', temp: '상온반품' },
         { corp: 'CFS', region: '경기', name: '이천1', code: 'ECH1', temp: '상온' },
         { corp: 'CFS', region: '경기', name: '이천2', code: 'ECH2', temp: '상온' },
         { corp: 'CFS', region: '경기', name: '이천3', code: 'ECH3', temp: '상온' },
@@ -2072,6 +2081,13 @@
         const rule = candidates[0];
         if (isHoliday) {
           if (rule.holiday === null || rule.holiday === undefined) {
+            if (centerType.startsWith('CLS')) {
+              const year = Number((document.getElementById('workDate')?.value || '2026').split('-')[0]) || 2026;
+              const clsHourly = getHourlyRate(year, centerType, proc);
+              const hrs = Math.max(1, calcDurationHours(startTime, endTime) - getBreakHours(centerType, shift));
+              const calcHol = Math.round(clsHourly * hrs * 1.5);
+              return { status: 'OK', amount: calcHol || (rule.base || 0), message: '' };
+            }
             return { status: 'NO_HOLIDAY', amount: rule.base || 0, message: '임금 확인 필요: 공휴일 임금 미등록(기본일급 기준 표시)' };
           }
           return { status: 'OK', amount: rule.holiday, message: '' };
@@ -2204,31 +2220,49 @@
         return { count: corpShifts.length, allowance: Math.round(weeklyTotal / corpShifts.length) };
       }
 
-      function estimateNetForSingleShift(dateStr, corp, grossPay, transport) {
+            function estimateNetForSingleShift(dateStr, corp, grossPay, transport) {
         const taxable = Math.max(0, grossPay - transport);
         if (taxable <= 0) return grossPay;
 
         const all = getAllRecords()
-          .filter((r) => (r.corp || 'CFS') === corp)
+          .filter((r) => (r.corp || 'CFS') === corp && r.date !== dateStr)
           .sort((a, b) => a.date.localeCompare(b.date));
 
-        const idx = all.findIndex((r) => r.date === dateStr);
-        const dayIndex = idx >= 0 ? idx + 1 : all.length + 1;
+        const priorRecords = all.filter((r) => r.date < dateStr);
+        const dayIndex = priorRecords.length + 1;
 
         if (dayIndex <= 7) {
           const empIns = Math.round(taxable * 0.009);
           const indIns = Math.round(taxable * 0.006);
           return Math.max(0, grossPay - empIns - indIns);
         }
+
         if (dayIndex === 8 || dayIndex === 9) {
-          const workerShare = Math.round(35000);
-          return Math.max(0, grossPay - workerShare);
+          const capTotal = 70000;
+          const priorTaxableSum = priorRecords.reduce((s, r) => {
+            const g = Number(r.grossPay) || 0;
+            const t = Number(r.transport) || 0;
+            return s + Math.max(0, g - t);
+          }, 0);
+          const priorEmpIndSum = priorRecords.slice(0, 7).reduce((s, r) => {
+            const g = Number(r.grossPay) || 0;
+            const t = Number(r.transport) || 0;
+            const tx = Math.max(0, g - t);
+            return s + Math.round(tx * 0.009) + Math.round(tx * 0.006);
+          }, 0);
+          const fourMajorTotal = Math.min(capTotal, Math.max(0, Math.round((priorTaxableSum + taxable) * 0.094) - priorEmpIndSum));
+          const workerShareTotal = Math.round(fourMajorTotal * 0.5);
+          const day8Share = Math.round(workerShareTotal * 0.5);
+          const day9Share = workerShareTotal - day8Share;
+          const deduction = dayIndex === 8 ? day8Share : day9Share;
+          return Math.max(0, grossPay - deduction);
         }
+
         const fourMajorWorker = Math.round(taxable * 0.094);
         return Math.max(0, grossPay - fourMajorWorker);
       }
 
-      function recalculateMonthNetAndWeekly(yymm) {
+            function recalculateMonthNetAndWeekly(yymm) {
         const list = getRecordsByYYMM(yymm);
         if (!list.length) return;
 
@@ -2254,18 +2288,41 @@
             }
           });
 
+          const capTotal = 70000;
+          let cumulativeTaxable = 0;
+          let days1To7EmpIndSum = 0;
+          let day8Deduction = 0;
+          let day9Deduction = 0;
+
           corpList.forEach((r, i) => {
-            if (r.netPayManual) return;
             const dayNum = i + 1;
             const gross = Number(r.grossPay) || 0;
             const nonTax = Number(r.transport) || 0;
             const taxable = Math.max(0, gross - nonTax);
+            cumulativeTaxable += taxable;
+
             if (dayNum <= 7) {
-              r.netPay = Math.max(0, gross - Math.round(taxable * 0.015));
+              const empInd = Math.round(taxable * 0.009) + Math.round(taxable * 0.006);
+              days1To7EmpIndSum += empInd;
+              if (!r.netPayManual) {
+                r.netPay = Math.max(0, gross - empInd);
+              }
             } else if (dayNum === 8 || dayNum === 9) {
-              r.netPay = Math.max(0, gross - 35000);
+              const fourMajorTotal = Math.min(
+                capTotal,
+                Math.max(0, Math.round(cumulativeTaxable * 0.094) - days1To7EmpIndSum)
+              );
+              const workerShareTotal = Math.round(fourMajorTotal * 0.5);
+              day8Deduction = Math.round(workerShareTotal * 0.5);
+              day9Deduction = workerShareTotal - day8Deduction;
+              if (!r.netPayManual) {
+                const ded = dayNum === 8 ? day8Deduction : day9Deduction;
+                r.netPay = Math.max(0, gross - ded);
+              }
             } else {
-              r.netPay = Math.max(0, gross - Math.round(taxable * 0.094));
+              if (!r.netPayManual) {
+                r.netPay = Math.max(0, gross - Math.round(taxable * 0.094));
+              }
             }
           });
         });
@@ -2625,6 +2682,15 @@
         const mBody = document.getElementById('annualMonthlyBody');
         mBody.innerHTML = Array.from({ length: 12 }, (_, idx) => {
           const mPrefix = `${y}-${pad2(idx + 1)}-`;
+          const daysInMonth = new Date(y, idx + 1, 0).getDate();
+          const holidaySetMonth = new Set((holidays || []).filter((h) => h.startsWith(mPrefix)));
+          let mScheduledDays = 0;
+          for (let d = 1; d <= daysInMonth; d++) {
+            const dt = new Date(y, idx, d);
+            const dow = dt.getDay();
+            const dStr = `${y}-${pad2(idx + 1)}-${pad2(d)}`;
+            if (dow !== 0 && dow !== 6 && !holidaySetMonth.has(dStr)) mScheduledDays += 1;
+          }
           const mRecs = yearRecords.filter((r) => r.date.startsWith(mPrefix));
           const mHrs = mRecs.reduce((s, r) => s + (Number(r.actualHours) || 0), 0);
           const mGross = mRecs.reduce((s, r) => s + (Number(r.grossPay) || 0) + (Number(r.weeklyHolidayAllowance) || 0), 0);
@@ -2633,6 +2699,7 @@
           return `
             <tr>
               <td><strong>${idx + 1}월</strong></td>
+              <td>${mScheduledDays}일</td>
               <td>${mRecs.length}일</td>
               <td>${mHrs.toFixed(1)}h</td>
               <td>${formatWon(mGross)}</td>
@@ -2814,11 +2881,21 @@
             defEnd = procGroup === 'HUB' ? '05:00' : '06:00';
           }
         } else if (centerType === 'CFS_신선') {
+          const selCode = (document.getElementById('workCenterSearch')?.dataset?.selectedCode || '').toUpperCase();
+          const isInc17or39 = selCode === 'INC17' || selCode === 'INC39';
+          const isSen2orBuc2 = selCode === 'SEN2' || selCode === 'BUC2';
           if (shift === '주간조') { defStart = '08:00'; defEnd = '17:00'; }
-          else if (shift === '주간숏') { defStart = '08:00'; defEnd = '12:30'; }
-          else if (shift === '오후조') { defStart = '17:00'; defEnd = '02:00'; }
-          else if (shift === '심야조') { defStart = '21:00'; defEnd = '06:00'; }
-          else if (shift === '심야숏') { defStart = '21:00'; defEnd = '02:00'; }
+          else if (shift === '주간숏') { defStart = '08:00'; defEnd = isSen2orBuc2 ? '11:30' : '12:30'; }
+          else if (shift === '오후조') {
+            if (isInc17or39) { defStart = '15:00'; defEnd = '00:00'; }
+            else if (isSen2orBuc2) { defStart = '17:30'; defEnd = '02:30'; }
+            else { defStart = '17:00'; defEnd = '02:00'; }
+          }
+          else if (shift === '심야조') {
+            if (isInc17or39) { defStart = '20:00'; defEnd = '06:00'; }
+            else { defStart = '21:00'; defEnd = '06:00'; }
+          }
+          else if (shift === '심야숏') { defStart = '21:00'; defEnd = isSen2orBuc2 ? '02:30' : '02:00'; }
         } else if (centerType.startsWith('CLS')) {
           if (shift === '주간조') { defStart = '08:00'; defEnd = '18:00'; }
           else if (shift === '오후조') { defStart = '18:00'; defEnd = '01:30'; }
