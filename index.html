@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.32 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -749,7 +749,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.31</span>
+        <span class="brand-ver" id="appVersionBadge">v1.32</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -939,16 +939,145 @@
         <div class="card-title" style="margin-bottom:6px;">구글 스프레드시트 연동 &amp; 데이터 백업</div>
         <div class="card-sub" style="margin-bottom:12px;">PC/모바일 동기화를 위해 Google Apps Script 웹 앱 URL을 입력하세요. 응답은 <code>{ ok: true, version, data }</code> 형식을 검증합니다.</div>
         <details class="sync-guide" id="sheetSyncGuide">
-          <summary>구글 스프레드시트 연동 안내 (펼쳐보기)</summary>
+          <summary>구글 스프레드시트 · Apps Script 연동 안내 (펼쳐보기)</summary>
           <div class="sync-guide-body">
-            <div><strong>동작 방식</strong>: 로컬(<code>localStorage</code>) 데이터를 기준으로 동작하며, 연결된 Google Apps Script 웹 앱을 통해 시트와 백업/복원 및 버전 충돌 검사를 수행합니다.</div>
+            <div><strong>1. 배포 및 연결 순서</strong></div>
             <ul>
-              <li><strong>시트 내보내기</strong>: 센터·설정·연도별 시급·월별 근무 기록을 전송하고 서버 버전(<code>dataVersion</code>)을 갱신합니다.</li>
-              <li><strong>시트 불러오기</strong>: 시트의 최신 파티션 데이터를 내려받아 로컬 저장소에 반영합니다.</li>
-              <li><strong>충돌 테스트 / 해결</strong>: 서버 버전이 로컬보다 높을 때 <em>최신 시트 불러오기</em> 또는 <em>로컬 데이터로 강제 덮어쓰기</em>를 선택할 수 있습니다.</li>
-              <li><strong>JSON 백업</strong>: Apps Script URL 없이도 PC·모바일 간 수동 백업/복원이 가능합니다.</li>
+              <li>새 스프레드시트에서 <strong>확장 프로그램 &rarr; Apps Script</strong>를 열고 아래 코드를 <code>코드.gs</code>에 붙여넣습니다.</li>
+              <li>(선택) GAS 웹 앱으로 띄우려면 <strong>파일(+) &rarr; HTML</strong>로 <code>Index</code>를 만들고 이 HTML을 넣습니다.</li>
+              <li><strong>배포 &rarr; 새 배포 &rarr; 웹 앱</strong>으로 배포(실행 주체: <code>나</code>) 후 <code>.../exec</code> URL을 아래 입력란에 넣습니다.</li>
             </ul>
-            <div><strong>미리보기 모드 참고</strong>: 브라우저 단독 미리보기에서는 실제 시트 쓰기 대신 가상 동기화·충돌 시뮬레이션이 실행되며, GAS 웹 앱 환경에서는 계정별 전용 시트가 자동 연결됩니다.</div>
+            <div><strong>2. 주의사항</strong></div>
+            <ul>
+              <li>실제 <code>google.script.run</code> 연동은 GAS 웹 앱(<code>.../exec</code>) 환경에서 동작하며, 외부 호스팅에서는 CORS/리다이렉트 제약이 있을 수 있습니다.</li>
+              <li>충돌 테스트 버튼은 미리보기 시뮬레이션용이므로, 실사용 전에는 다른 기기에서 <strong>시트 불러오기</strong>로 버전을 맞추세요.</li>
+            </ul>
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-top:4px;">
+              <strong>3. Apps Script 코드 (코드.gs)</strong>
+              <button type="button" class="btn btn-outline btn-sm" id="btnCopyGasCode">코드 복사</button>
+            </div>
+            <pre id="gasScriptCodeBlock" style="background:#0f172a; color:#e2e8f0; padding:10px; border-radius:8px; overflow-x:auto; font-size:11px; line-height:1.45; max-height:260px;">const PROP_KEY_SPREADSHEET_ID = 'COUWORK_SHEET_ID';
+const META_SHEET_NAME = '_couwork_meta';
+const PART_SHEET_NAME = '_couwork_partitions';
+
+function doGet(e) {
+  const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
+  if (mode === 'app') {
+    return HtmlService.createHtmlOutputFromFile('Index')
+      .setTitle('CouWork v1.32')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
+  const info = apiGetSessionInfo('');
+  return ContentService
+    .createTextOutput(JSON.stringify(info))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function getOrCreateUserSpreadsheet_(sheetIdOrUrl) {
+  const props = PropertiesService.getUserProperties();
+  let sheetId = extractSpreadsheetId_(sheetIdOrUrl) || props.getProperty(PROP_KEY_SPREADSHEET_ID);
+  let ss = null;
+  if (sheetId) {
+    try { ss = SpreadsheetApp.openById(sheetId); } catch (err) { ss = null; }
+  }
+  if (!ss) {
+    const email = Session.getActiveUser().getEmail() || 'user';
+    ss = SpreadsheetApp.create(`CouWork_Data_${email}`);
+    props.setProperty(PROP_KEY_SPREADSHEET_ID, ss.getId());
+  }
+  ensureStorageSheets_(ss);
+  return ss;
+}
+
+function extractSpreadsheetId_(input) {
+  if (!input) return '';
+  const str = String(input).trim();
+  const match = str.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  if (match) return match[1];
+  if (/^[a-zA-Z0-9-_]{20,}$/.test(str)) return str;
+  return '';
+}
+
+function ensureStorageSheets_(ss) {
+  let metaSheet = ss.getSheetByName(META_SHEET_NAME);
+  if (!metaSheet) {
+    metaSheet = ss.insertSheet(META_SHEET_NAME);
+    metaSheet.getRange('A1:B2').setValues([['version', 1], ['updatedAt', new Date().toISOString()]]);
+  }
+  let partSheet = ss.getSheetByName(PART_SHEET_NAME);
+  if (!partSheet) {
+    partSheet = ss.insertSheet(PART_SHEET_NAME);
+    partSheet.getRange('A1:C1').setValues([['key', 'json', 'updatedAt']]);
+  }
+}
+
+function readMeta_(ss) {
+  const sheet = ss.getSheetByName(META_SHEET_NAME);
+  const rows = sheet.getRange(1, 1, Math.max(2, sheet.getLastRow()), 2).getValues();
+  const map = {};
+  rows.forEach(([k, v]) =&gt; { if (k) map[String(k)] = v; });
+  return { version: Number(map.version || 1), updatedAt: map.updatedAt || '' };
+}
+
+function writeMeta_(ss, version) {
+  const sheet = ss.getSheetByName(META_SHEET_NAME);
+  sheet.getRange('A1:B2').setValues([['version', Number(version)], ['updatedAt', new Date().toISOString()]]);
+}
+
+function apiGetSessionInfo(sheetIdOrUrl) {
+  try {
+    const ss = getOrCreateUserSpreadsheet_(sheetIdOrUrl);
+    const meta = readMeta_(ss);
+    return { ok: true, userEmail: Session.getActiveUser().getEmail() || '', sheetId: ss.getId(), sheetUrl: ss.getUrl(), serverVersion: meta.version, updatedAt: meta.updatedAt };
+  } catch (err) {
+    return { ok: false, error: err.message || String(err) };
+  }
+}
+
+function apiPullAll(sheetIdOrUrl) {
+  try {
+    const ss = getOrCreateUserSpreadsheet_(sheetIdOrUrl);
+    const meta = readMeta_(ss);
+    const partSheet = ss.getSheetByName(PART_SHEET_NAME);
+    const lastRow = partSheet.getLastRow();
+    const partitions = {};
+    if (lastRow &gt;= 2) {
+      partSheet.getRange(2, 1, lastRow - 1, 2).getValues().forEach(([key, rawJson]) =&gt; {
+        if (!key) return;
+        try { partitions[String(key)] = JSON.parse(rawJson); } catch (e) { partitions[String(key)] = rawJson; }
+      });
+    }
+    return { ok: true, userEmail: Session.getActiveUser().getEmail() || '', sheetId: ss.getId(), sheetUrl: ss.getUrl(), serverVersion: meta.version, partitions };
+  } catch (err) {
+    return { ok: false, error: err.message || String(err) };
+  }
+}
+
+function apiPushAll(payload) {
+  try {
+    const data = payload || {};
+    const ss = getOrCreateUserSpreadsheet_(data.sheetIdOrUrl || '');
+    const meta = readMeta_(ss);
+    const baseVersion = Number(data.baseVersion || 1);
+    if (!data.forceOverwrite &amp;&amp; meta.version &gt; baseVersion) {
+      return { ok: false, code: 'CONFLICT', error: `동기화 충돌: 시트 버전(v${meta.version})이 로컬 기준 버전(v${baseVersion})보다 최신입니다.`, serverVersion: meta.version, sheetId: ss.getId(), sheetUrl: ss.getUrl() };
+    }
+    const partitions = data.partitions &amp;&amp; typeof data.partitions === 'object' ? data.partitions : {};
+    const keys = Object.keys(partitions);
+    const nowIso = new Date().toISOString();
+    const partSheet = ss.getSheetByName(PART_SHEET_NAME);
+    partSheet.clearContents();
+    partSheet.getRange('A1:C1').setValues([['key', 'json', 'updatedAt']]);
+    if (keys.length &gt; 0) {
+      partSheet.getRange(2, 1, keys.length, 3).setValues(keys.map((k) =&gt; [k, JSON.stringify(partitions[k]), nowIso]));
+    }
+    const nextVersion = data.forceOverwrite ? Math.max(meta.version, baseVersion) + 1 : meta.version + 1;
+    writeMeta_(ss, nextVersion);
+    return { ok: true, userEmail: Session.getActiveUser().getEmail() || '', sheetId: ss.getId(), sheetUrl: ss.getUrl(), serverVersion: nextVersion };
+  } catch (err) {
+    return { ok: false, error: err.message || String(err) };
+  }
+}</pre>
           </div>
         </details>
         <div style="margin-bottom:12px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -1239,7 +1368,7 @@
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.31';
+      const APP_VERSION = '1.32';
 
       /* ==========================================================
          1. SECURITY & UTILITY HELPERS
@@ -3514,6 +3643,19 @@
           });
         });
 
+        const btnCopyGas = document.getElementById('btnCopyGasCode');
+        if (btnCopyGas) {
+          btnCopyGas.addEventListener('click', async () => {
+            const codeEl = document.getElementById('gasScriptCodeBlock');
+            const text = codeEl ? codeEl.textContent : '';
+            try {
+              await navigator.clipboard.writeText(text);
+              showToast('Apps Script 코드가 복사되었습니다.', 'success');
+            } catch (err) {
+              showToast('클립보드 복사에 실패했습니다. 코드를 직접 선택해 복사하세요.', 'error');
+            }
+          });
+        }
         document.getElementById('btnCloseWorkModal').addEventListener('click', closeWorkModal);
         document.getElementById('btnCancelWork').addEventListener('click', closeWorkModal);
 
