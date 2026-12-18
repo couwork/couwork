@@ -712,7 +712,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.27</span>
+        <span class="brand-ver" id="appVersionBadge">v1.28</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -961,6 +961,7 @@
             </label>
             <input type="text" id="workCenterSearch" class="form-control" placeholder="센터명 또는 코드 입력 (예: INC11)" autocomplete="off" />
             <div class="search-dropdown" id="centerSearchDropdown"></div>
+            <div class="quick-btn-row" id="recentCentersRow"></div>
           </div>
 
           <!-- Shift -->
@@ -1188,7 +1189,7 @@
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.27';
+      const APP_VERSION = '1.28';
 
       /* ==========================================================
          1. SECURITY & UTILITY HELPERS
@@ -2889,11 +2890,90 @@
               document.getElementById('workCenterSearch').dataset.selectedName = btn.dataset.name;
               dd.classList.remove('open');
               applyDefaultTimesForSelection();
+              renderRecentCentersQuickButtons(document.getElementById('workDate').value);
               calculateWorkDraft();
             });
           });
         }
         dd.classList.add('open');
+      }
+
+      function getTopRecentCenters(dateStr, limit = 3) {
+        const target = dateStr || document.getElementById('workDate').value || toDateStr(new Date());
+        const baseDate = parseDateStr(target);
+        const minDate = new Date(baseDate);
+        minDate.setDate(baseDate.getDate() - 90);
+        const minStr = toDateStr(minDate);
+
+        const counts = new Map();
+        getAllRecords().forEach((r) => {
+          if (!r || !r.date || r.date < minStr || r.date > target) return;
+          const key = (r.centerCode || r.centerName || '').trim();
+          if (!key) return;
+          const prev = counts.get(key);
+          if (prev) {
+            prev.count += 1;
+            if (r.date > prev.lastDate) {
+              prev.lastDate = r.date;
+              prev.centerType = r.centerType || prev.centerType;
+              prev.corp = r.corp || prev.corp;
+            }
+          } else {
+            counts.set(key, {
+              code: r.centerCode || r.centerName,
+              name: r.centerName || r.centerCode,
+              centerType: r.centerType || '',
+              corp: r.corp || 'CFS',
+              count: 1,
+              lastDate: r.date
+            });
+          }
+        });
+
+        return Array.from(counts.values())
+          .sort((a, b) => {
+            if (b.count !== a.count) return b.count - a.count;
+            if (b.lastDate !== a.lastDate) return b.lastDate.localeCompare(a.lastDate);
+            return (a.name || a.code).localeCompare(b.name || b.code, 'ko');
+          })
+          .slice(0, limit);
+      }
+
+      function renderRecentCentersQuickButtons(dateStr) {
+        const row = document.getElementById('recentCentersRow');
+        if (!row) return;
+        const topList = getTopRecentCenters(dateStr, 3);
+        row.innerHTML = '';
+        if (!topList.length) return;
+
+        const searchEl = document.getElementById('workCenterSearch');
+        const curCode = (searchEl && searchEl.dataset && searchEl.dataset.selectedCode ? searchEl.dataset.selectedCode : '').toUpperCase();
+        const mode = state.settings.centerDisplayMode || 'ko';
+
+        topList.forEach((item) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isMatch = curCode && curCode === String(item.code || '').toUpperCase();
+          btn.className = 'quick-chip' + (isMatch ? ' active' : '');
+          const label = mode === 'en' ? item.code : item.name;
+          btn.textContent = `${label} (${item.count}회)`;
+          btn.addEventListener('click', () => {
+            const picked = state.centers.find((c) => c.code === item.code || c.name === item.name);
+            if (picked) {
+              document.getElementById('workCenterType').value = inferCenterType(picked);
+            } else if (item.centerType) {
+              document.getElementById('workCenterType').value = item.centerType === 'CLS_Camp' ? 'CLS_FC' : item.centerType;
+            }
+            searchEl.value = mode === 'en' ? item.code : `${item.name} (${item.code})`;
+            searchEl.dataset.selectedCode = item.code;
+            searchEl.dataset.selectedName = item.name;
+            document.getElementById('centerSearchDropdown').classList.remove('open');
+            applyDefaultTimesForSelection();
+            calculateWorkDraft();
+            renderRecentCentersQuickButtons(document.getElementById('workDate').value);
+          });
+          row.appendChild(btn);
+        });
       }
 
       function resolveSelectedCodeFromForm() {
@@ -3131,6 +3211,7 @@
           document.getElementById('workMemo').value = existing.memo || '';
 
           renderQuickTimeButtons();
+          renderRecentCentersQuickButtons(dateStr);
           calculateWorkDraft();
         } else {
           state.editingRecord = null;
@@ -3174,9 +3255,11 @@
             endEl.readOnly = !(state.isOvertime || state.isEarlyLeave);
 
             renderQuickTimeButtons();
+            renderRecentCentersQuickButtons(dateStr);
             calculateWorkDraft();
           } else {
             applyDefaultTimesForSelection();
+            renderRecentCentersQuickButtons(dateStr);
             calculateWorkDraft();
           }
         }
