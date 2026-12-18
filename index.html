@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.62 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.63 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -845,7 +845,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.62</span>
+        <span class="brand-ver" id="appVersionBadge">v1.63</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1077,7 +1077,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v1.62')
+      .setTitle('CouWork v1.63')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1703,7 +1703,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.62';
+      const APP_VERSION = '1.63';
 
       function escapeHtml(str) {
         if (str === null || str === undefined) return '';
@@ -2780,10 +2780,10 @@ function apiPushAll(payload) {
         const mode = state.settings.centerDisplayMode || 'ko';
         const procRaw = String((record && record.process) || '').trim();
         const shiftRaw = String((record && record.shift) || '').trim();
-        const procEn = procRaw || '';
-        const shiftEn = SHIFT_LABEL_EN[shiftRaw] || shiftRaw;
         if (mode === 'en') {
-          return `${[shiftEn, procEn].filter(Boolean).join(' ')} (영어기준)`;
+          const procEn = procRaw || '';
+          const shiftEn = SHIFT_LABEL_EN[shiftRaw] || shiftRaw;
+          return [shiftEn, procEn].filter(Boolean).join(' ');
         }
         const procKo = PROCESS_LABEL_KO[procRaw] || procRaw;
         return [shiftRaw, procKo].filter(Boolean).join(' ');
@@ -2797,9 +2797,7 @@ function apiPushAll(payload) {
       }
 
       function formatCenterMainLabel(record) {
-        const mode = state.settings.centerDisplayMode || 'ko';
-        const base = formatCenterLabel(record);
-        return mode === 'en' ? `${base} (영어기준)` : base;
+        return formatCenterLabel(record);
       }
 
       function formatAmountNoWon(num) {
