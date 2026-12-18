@@ -712,7 +712,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.20</span>
+        <span class="brand-ver" id="appVersionBadge">v1.21</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -944,6 +944,7 @@
           <div class="form-group">
             <label class="form-label" for="workCenterType">센터구분</label>
             <select id="workCenterType" class="form-control">
+              <option value="ALL">전체</option>
               <option value="CFS_상온">CFS 상온</option>
               <option value="CFS_신선">CFS 신선</option>
               <option value="CLS_FC">CLS FC</option>
@@ -2732,6 +2733,15 @@
       /* ==========================================================
          7. WORK INPUT MODAL & QUICK TIME BUTTONS
          ========================================================== */
+      function inferCenterType(center) {
+        if (!center) return 'CFS_상온';
+        const corp = String(center.corp || 'CFS').toUpperCase();
+        const temp = String(center.temp || '');
+        if (corp === 'CLS') return 'CLS_FC';
+        if (temp.includes('상온')) return 'CFS_상온';
+        return 'CFS_신선';
+      }
+
       function getFilteredCenters(query = '') {
         const typeVal = document.getElementById('workCenterType').value;
         const q = query.trim().toLowerCase();
@@ -2740,10 +2750,11 @@
           .filter((c) => {
             const corp = c.corp || 'CFS';
             const temp = c.temp || '';
+            if (typeVal === 'ALL') return true;
             if (typeVal === 'CFS_상온') return corp === 'CFS' && temp.includes('상온');
             if (typeVal === 'CFS_신선') return corp === 'CFS' && !temp.includes('상온');
-            if (typeVal === 'CLS_FC') return corp === 'CLS' && !temp.includes('나우');
-            if (typeVal === 'CLS_Camp') return corp === 'CLS';
+            if (typeVal === 'CLS_FC') return corp === 'CLS';
+            if (typeVal === 'CLS_Camp') return false;
             return true;
           })
           .filter((c) => {
@@ -2770,6 +2781,10 @@
           dd.querySelectorAll('.search-option').forEach((btn) => {
             btn.addEventListener('click', () => {
               const mode = state.settings.centerDisplayMode || 'ko';
+              const picked = state.centers.find((c) => c.code === btn.dataset.code || c.name === btn.dataset.name);
+              if (picked) {
+                document.getElementById('workCenterType').value = inferCenterType(picked);
+              }
               document.getElementById('workCenterSearch').value = mode === 'en' ? btn.dataset.code : `${btn.dataset.name} (${btn.dataset.code})`;
               document.getElementById('workCenterSearch').dataset.selectedCode = btn.dataset.code;
               document.getElementById('workCenterSearch').dataset.selectedName = btn.dataset.name;
@@ -2906,7 +2921,7 @@
         if (existing) {
           state.editingRecord = existing;
           delBtn.style.display = 'inline-flex';
-          document.getElementById('workCenterType').value = existing.centerType || 'CFS_신선';
+          document.getElementById('workCenterType').value = (existing.centerType === 'CLS_Camp' ? 'CLS_FC' : (existing.centerType || 'CFS_신선'));
           searchInput.value = existing.centerName ? `${existing.centerName} (${existing.centerCode || ''})` : (existing.centerCode || '');
           searchInput.dataset.selectedCode = existing.centerCode || '';
           searchInput.dataset.selectedName = existing.centerName || '';
@@ -2952,7 +2967,7 @@
           const latest = getLatestWorkRecord(dateStr);
           if (latest) {
             if (latest.centerType) {
-              document.getElementById('workCenterType').value = latest.centerType;
+              document.getElementById('workCenterType').value = latest.centerType === 'CLS_Camp' ? 'CLS_FC' : latest.centerType;
             }
             if (latest.shift) {
               document.getElementById('workShift').value = latest.shift;
@@ -3134,9 +3149,14 @@
         ['workCenterType', 'workShift', 'workProcess'].forEach((id) => {
           document.getElementById(id).addEventListener('change', () => {
             if (id === 'workCenterType') {
-              document.getElementById('workCenterSearch').value = '';
-              document.getElementById('workCenterSearch').dataset.selectedCode = '';
-              document.getElementById('workCenterSearch').dataset.selectedName = '';
+              const typeVal = document.getElementById('workCenterType').value;
+              const selCode = searchInput.dataset.selectedCode;
+              const selCenter = state.centers.find((c) => c.code === selCode);
+              if (typeVal !== 'ALL' && selCenter && inferCenterType(selCenter) !== typeVal) {
+                searchInput.value = '';
+                searchInput.dataset.selectedCode = '';
+                searchInput.dataset.selectedName = '';
+              }
             }
             applyDefaultTimesForSelection();
             calculateWorkDraft();
