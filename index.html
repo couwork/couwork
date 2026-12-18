@@ -712,7 +712,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.19</span>
+        <span class="brand-ver" id="appVersionBadge">v1.20</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -903,11 +903,6 @@
         <div style="margin-bottom:12px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
           <span class="tag tag-warn" id="gasEnvBadge">GAS 미연결 / 미리보기 모드</span>
           <span class="card-sub" id="gasEnvHint">브라우저 미리보기에서는 가상 동기화 및 충돌 테스트를 실행할 수 있습니다.</span>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="inputGoogleClientId">Google OAuth 클라이언트 ID (GIS)</label>
-          <input type="text" id="inputGoogleClientId" class="form-control" placeholder="1234567890-xxxx.apps.googleusercontent.com" />
-          <span class="card-sub">Google Cloud Console의 '승인된 자바스크립트 원본'에 현재 호스팅 도메인을 등록해야 합니다.</span>
         </div>
         <div class="form-group">
           <label class="form-label" for="inputSheetUrl">Apps Script 웹 앱 URL</label>
@@ -2702,7 +2697,6 @@
         document.getElementById('wageCls').value = w.cls;
 
         document.getElementById('inputAnnualLeaveDay').value = state.settings.annualLeaveDay || '';
-        document.getElementById('inputGoogleClientId').value = state.settings.googleClientId || GoogleAuthBridge.getClientId() || '';
         document.getElementById('inputSheetUrl').value = state.settings.sheetUrl || '';
 
         const mode = state.settings.centerDisplayMode || 'ko';
@@ -3421,10 +3415,6 @@
         });
 
         document.getElementById('btnExportSheet').addEventListener('click', async () => {
-          const clientIdInput = document.getElementById('inputGoogleClientId');
-          if (clientIdInput) {
-            state.settings.googleClientId = clientIdInput.value.trim();
-          }
           const url = document.getElementById('inputSheetUrl').value.trim();
           state.settings.sheetUrl = url;
           saveSettings();
