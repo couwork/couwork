@@ -712,7 +712,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.23</span>
+        <span class="brand-ver" id="appVersionBadge">v1.24</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1188,7 +1188,7 @@
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.23';
+      const APP_VERSION = '1.24';
 
       /* ==========================================================
          1. SECURITY & UTILITY HELPERS
@@ -1927,7 +1927,9 @@
         baseStartTime: '08:00',
         baseEndTime: '18:00',
         isEarlyStart: false,
+        isLateStart: false,
         isOvertime: false,
+        isEarlyLeave: false,
         netPayManuallyEdited: false,
         grossPayManuallyEdited: false
       };
@@ -2092,6 +2094,49 @@
         return Number(yWages.cfsFc) || 10390;
       }
 
+      function shortestSignedDeltaHours(baseTime, actualTime) {
+        let diffMin = timeToMinutes(actualTime) - timeToMinutes(baseTime);
+        if (diffMin > 12 * 60) diffMin -= 24 * 60;
+        if (diffMin < -12 * 60) diffMin += 24 * 60;
+        return diffMin / 60;
+      }
+
+      function syncAttendanceFlags(startTime, endTime) {
+        const startDelta = shortestSignedDeltaHours(state.baseStartTime, startTime);
+        const endDelta = shortestSignedDeltaHours(state.baseEndTime, endTime);
+
+        const startEl = document.getElementById('workStartTime');
+        const endEl = document.getElementById('workEndTime');
+
+        if (!startEl.readOnly || Math.abs(startDelta) >= 0.01) {
+          if (startDelta < -0.01) {
+            state.isEarlyStart = true;
+            state.isLateStart = false;
+          } else if (startDelta > 0.01) {
+            state.isLateStart = true;
+            state.isEarlyStart = false;
+          } else {
+            state.isEarlyStart = false;
+            state.isLateStart = false;
+          }
+        }
+
+        if (!endEl.readOnly || Math.abs(endDelta) >= 0.01) {
+          if (endDelta > 0.01) {
+            state.isOvertime = true;
+            state.isEarlyLeave = false;
+          } else if (endDelta < -0.01) {
+            state.isEarlyLeave = true;
+            state.isOvertime = false;
+          } else {
+            state.isOvertime = false;
+            state.isEarlyLeave = false;
+          }
+        }
+
+        return { startDelta, endDelta };
+      }
+
       function calculateWorkDraft() {
         const dateStr = document.getElementById('workDate').value || '2026-12-18';
         const year = Number(dateStr.split('-')[0]) || 2026;
@@ -2104,20 +2149,29 @@
         const incentive = Math.max(0, Number(document.getElementById('workIncentive').value) || 0);
         const transport = Math.max(0, Number(document.getElementById('workTransport').value) || 0);
 
+        syncAttendanceFlags(startTime, endTime);
+
         const breakHrs = getBreakHours(centerType, shift);
         const baseGrossHrs = Math.max(0, calcDurationHours(state.baseStartTime, state.baseEndTime) - breakHrs);
         const actualGrossHrs = Math.max(0, calcDurationHours(startTime, endTime) - breakHrs);
-        const extraHrs = Math.max(0, Number((actualGrossHrs - baseGrossHrs).toFixed(2)));
+        const deltaHrs = Number((actualGrossHrs - baseGrossHrs).toFixed(2));
+        const extraHrs = Math.max(0, deltaHrs);
+        const shortfallHrs = Math.max(0, Number((-deltaHrs).toFixed(2)));
         const hourlyRate = getHourlyRate(year, centerType, proc);
 
         const ruleResult = lookupWageRule(centerType, shift, proc, state.baseStartTime, state.baseEndTime, isHoliday);
         const basePay = ruleResult.status === 'OK' || ruleResult.status === 'NO_HOLIDAY' ? Number(ruleResult.amount) || 0 : 0;
+
         const extraPay = (state.isEarlyStart || state.isOvertime) && extraHrs > 0
           ? Math.round(extraHrs * hourlyRate * 1.5)
           : 0;
+        const deductionPay = (state.isLateStart || state.isEarlyLeave) && shortfallHrs > 0
+          ? Math.round(shortfallHrs * hourlyRate)
+          : 0;
+        const adjPay = extraPay - deductionPay;
 
-        const weekInfo = estimateWeeklyHolidayForDate(dateStr, centerType.startsWith('CLS') ? 'CLS' : 'CFS', basePay + extraPay);
-        const autoGross = basePay + extraPay + incentive + transport;
+        const weekInfo = estimateWeeklyHolidayForDate(dateStr, centerType.startsWith('CLS') ? 'CLS' : 'CFS', Math.max(0, basePay + adjPay));
+        const autoGross = Math.max(0, basePay + adjPay + incentive + transport);
 
         let grossPay = autoGross;
         if (state.grossPayManuallyEdited) {
@@ -2149,13 +2203,35 @@
 
         const flags = [];
         if (state.isEarlyStart) flags.push('조출');
+        if (state.isLateStart) flags.push('지각');
         if (state.isOvertime) flags.push('연장');
+        if (state.isEarlyLeave) flags.push('조퇴');
         document.getElementById('calcEarlyOt').textContent = flags.length ? flags.join(' + ') : '없음';
-        document.getElementById('badgeEarlyStart').style.display = state.isEarlyStart ? 'inline-flex' : 'none';
-        document.getElementById('badgeOvertime').style.display = state.isOvertime ? 'inline-flex' : 'none';
+
+        const startBadge = document.getElementById('badgeEarlyStart');
+        if (state.isLateStart) {
+          startBadge.textContent = '지각';
+          startBadge.style.display = 'inline-flex';
+        } else if (state.isEarlyStart) {
+          startBadge.textContent = '조출';
+          startBadge.style.display = 'inline-flex';
+        } else {
+          startBadge.style.display = 'none';
+        }
+
+        const endBadge = document.getElementById('badgeOvertime');
+        if (state.isEarlyLeave) {
+          endBadge.textContent = '조퇴';
+          endBadge.style.display = 'inline-flex';
+        } else if (state.isOvertime) {
+          endBadge.textContent = '연장';
+          endBadge.style.display = 'inline-flex';
+        } else {
+          endBadge.style.display = 'none';
+        }
 
         document.getElementById('calcBasePay').textContent = formatWon(basePay);
-        document.getElementById('calcExtraPay').textContent = formatWon(extraPay);
+        document.getElementById('calcExtraPay').textContent = adjPay < 0 ? `-${formatWon(Math.abs(adjPay))}` : formatWon(adjPay);
         document.getElementById('calcWeeklyHoliday').textContent = formatWon(weekInfo.allowance);
         document.getElementById('netPayLabel').textContent = state.netPayManuallyEdited
           ? '세후액 (사용자 수정됨, 원)'
@@ -2165,7 +2241,8 @@
           baseHours: Number(baseGrossHrs.toFixed(2)),
           actualHours: Number(actualGrossHrs.toFixed(2)),
           basePay,
-          extraPay,
+          extraPay: adjPay,
+          deductionPay,
           weeklyHolidayAllowance: weekInfo.allowance,
           grossPay,
           netPay,
@@ -2983,14 +3060,16 @@
           state.baseStartTime = existing.baseStartTime || existing.startTime || '08:00';
           state.baseEndTime = existing.baseEndTime || existing.endTime || '17:00';
           state.isEarlyStart = Boolean(existing.isEarlyStart);
+          state.isLateStart = Boolean(existing.isLateStart);
           state.isOvertime = Boolean(existing.isOvertime);
+          state.isEarlyLeave = Boolean(existing.isEarlyLeave);
 
           const startEl = document.getElementById('workStartTime');
           const endEl = document.getElementById('workEndTime');
           startEl.value = existing.startTime || state.baseStartTime;
           endEl.value = existing.endTime || state.baseEndTime;
-          startEl.readOnly = !state.isEarlyStart;
-          endEl.readOnly = !state.isOvertime;
+          startEl.readOnly = !(state.isEarlyStart || state.isLateStart);
+          endEl.readOnly = !(state.isOvertime || state.isEarlyLeave);
 
           document.getElementById('workIsHoliday').checked = Boolean(existing.isHoliday);
           document.getElementById('workIncentive').value = existing.incentive || 0;
@@ -3032,7 +3111,9 @@
             state.baseStartTime = latest.baseStartTime || latest.startTime || '08:00';
             state.baseEndTime = latest.baseEndTime || latest.endTime || '18:00';
             state.isEarlyStart = Boolean(latest.isEarlyStart);
+            state.isLateStart = Boolean(latest.isLateStart);
             state.isOvertime = Boolean(latest.isOvertime);
+            state.isEarlyLeave = Boolean(latest.isEarlyLeave);
             state.grossPayManuallyEdited = false;
             state.netPayManuallyEdited = false;
 
@@ -3040,8 +3121,8 @@
             const endEl = document.getElementById('workEndTime');
             startEl.value = latest.startTime || state.baseStartTime;
             endEl.value = latest.endTime || state.baseEndTime;
-            startEl.readOnly = !state.isEarlyStart;
-            endEl.readOnly = !state.isOvertime;
+            startEl.readOnly = !(state.isEarlyStart || state.isLateStart);
+            endEl.readOnly = !(state.isOvertime || state.isEarlyLeave);
 
             renderQuickTimeButtons();
             calculateWorkDraft();
@@ -3232,9 +3313,8 @@
         document.getElementById('workStartTime').addEventListener('click', () => {
           const startEl = document.getElementById('workStartTime');
           if (!startEl.readOnly) return;
-          openConfirm('조출 근무 확인', '조출 근무인가요?', (yes) => {
+          openConfirm('조출 / 지각 확인', '조출 혹은 지각이십니까?', (yes) => {
             if (yes) {
-              state.isEarlyStart = true;
               startEl.readOnly = false;
               startEl.focus();
               calculateWorkDraft();
@@ -3250,9 +3330,8 @@
         document.getElementById('workEndTime').addEventListener('click', () => {
           const endEl = document.getElementById('workEndTime');
           if (!endEl.readOnly) return;
-          openConfirm('연장 근무 확인', '연장 근무인가요?', (yes) => {
+          openConfirm('연장 / 조퇴 확인', '연장 혹은 조퇴이십니까?', (yes) => {
             if (yes) {
-              state.isOvertime = true;
               endEl.readOnly = false;
               endEl.focus();
               calculateWorkDraft();
@@ -3335,7 +3414,9 @@
             startTime: document.getElementById('workStartTime').value,
             endTime: document.getElementById('workEndTime').value,
             isEarlyStart: state.isEarlyStart,
+            isLateStart: state.isLateStart,
             isOvertime: state.isOvertime,
+            isEarlyLeave: state.isEarlyLeave,
             isHoliday: document.getElementById('workIsHoliday').checked,
             baseHours: calc.baseHours,
             actualHours: calc.actualHours,
@@ -3343,6 +3424,7 @@
             transport: Math.max(0, Number(document.getElementById('workTransport').value) || 0),
             basePay: calc.basePay,
             extraPay: calc.extraPay,
+            deductionPay: calc.deductionPay,
             weeklyHolidayAllowance: calc.weeklyHolidayAllowance,
             grossPay: calc.grossPay,
             netPay: calc.netPay,
