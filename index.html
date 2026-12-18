@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.66 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.67 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -845,7 +845,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.66</span>
+        <span class="brand-ver" id="appVersionBadge">v1.67</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -941,6 +941,7 @@
         <div class="tabs">
           <button type="button" class="tab-btn active" data-center-tab="active">활성센터 (90일 내)</button>
           <button type="button" class="tab-btn" data-center-tab="inactive">비활성센터 (90일 초과)</button>
+          <button type="button" class="tab-btn" data-center-tab="all">전체센터 (순위)</button>
         </div>
         <div id="centerStatsList"></div>
       </div>
@@ -1077,7 +1078,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v1.66')
+      .setTitle('CouWork v1.67')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1703,7 +1704,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.66';
+      const APP_VERSION = '1.67';
 
       function escapeHtml(str) {
         if (str === null || str === undefined) return '';
@@ -3082,24 +3083,41 @@ function apiPushAll(payload) {
           const entry = { ...item, lastDateStr, diffDays, days90 };
           if (days90 > 0) activeList.push(entry); else inactiveList.push(entry);
         });
+        const allList = Array.from(byCenter.values()).map((item) => {
+          item.records.sort((a, b) => b.date.localeCompare(a.date));
+          const lastDateStr = item.records[0].date;
+          const diffDays = Math.max(0, Math.round((today - parseDateStr(lastDateStr)) / 86400000));
+          const days90 = item.records.filter((r) => parseDateStr(r.date) >= ninetyDaysAgo).length;
+          return { ...item, lastDateStr, diffDays, days90 };
+        });
         activeList.sort((a, b) => (b.days90 - a.days90) || a.label.localeCompare(b.label, 'ko'));
         inactiveList.sort((a, b) => a.label.localeCompare(b.label, 'ko'));
-        const listToRender = state.centerTab === 'active' ? activeList : inactiveList;
+        allList.sort((a, b) => (b.records.length - a.records.length) || (b.days90 - a.days90) || a.label.localeCompare(b.label, 'ko'));
+        const listToRender = state.centerTab === 'active' ? activeList : (state.centerTab === 'inactive' ? inactiveList : allList);
         const container = document.getElementById('centerStatsList');
         if (!listToRender.length) {
-          container.innerHTML = `<div class="empty-state">${state.centerTab === 'active' ? '90일 내 근무 이력이 있는 센터가 없습니다.' : '90일 초과 비활성 센터가 없습니다.'}</div>`;
+          const emptyMsg = state.centerTab === 'active'
+            ? '90일 내 근무 이력이 있는 센터가 없습니다.'
+            : (state.centerTab === 'inactive' ? '90일 초과 비활성 센터가 없습니다.' : '근무 이력이 있는 센터가 없습니다.');
+          container.innerHTML = `<div class="empty-state">${emptyMsg}</div>`;
           return;
         }
         const totalAllDays = Math.max(1, allRecords.length);
-        container.innerHTML = listToRender.map((item) => {
+        container.innerHTML = listToRender.map((item, idx) => {
           const totalDays = item.records.length;
           const sharePct = Math.round((totalDays / totalAllDays) * 100);
           const rowsHtml = item.records.map((r) => `<tr><td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.process || '-')}</td><td>${escapeHtml(r.detail || '-')}</td><td>${Number(r.actualHours || 0).toFixed(1)}h</td><td>${formatWon(r.grossPay)}</td></tr>`).join('');
+          const rankBadge = state.centerTab === 'all' ? `<span class="rank-num">${idx + 1}</span>` : '';
+          const metaHtml = state.centerTab === 'active'
+            ? `<span>90일 내 <strong>${item.days90}일</strong></span><span>최종근무: ${escapeHtml(item.lastDateStr)}</span>`
+            : (state.centerTab === 'inactive'
+              ? `<span>경과 <strong>${item.diffDays}일</strong></span><span>최종근무: ${escapeHtml(item.lastDateStr)}</span>`
+              : `<span>총 <strong>${totalDays}일</strong></span><span>90일 내 ${item.days90}일</span><span>최종근무: ${escapeHtml(item.lastDateStr)}</span>`);
           return `
             <div class="accordion-item">
               <button type="button" class="accordion-header" data-acc-toggle>
-                <div class="acc-title"><span class="tag ${item.corp.startsWith('CLS') ? 'tag-cls' : 'tag-cfs'}">${escapeHtml(item.corp)}</span><span>${escapeHtml(item.label)}(${totalDays}일 ${sharePct}%)</span></div>
-                <div class="acc-meta">${state.centerTab === 'active' ? `<span>90일 내 <strong>${item.days90}일</strong></span><span>최종근무: ${escapeHtml(item.lastDateStr)}</span>` : `<span>경과 <strong>${item.diffDays}일</strong></span><span>최종근무: ${escapeHtml(item.lastDateStr)}</span>`}<span class="acc-chevron">▼</span></div>
+                <div class="acc-title">${rankBadge}<span class="tag ${item.corp.startsWith('CLS') ? 'tag-cls' : 'tag-cfs'}">${escapeHtml(item.corp)}</span><span>${escapeHtml(item.label)}(${totalDays}일 ${sharePct}%)</span></div>
+                <div class="acc-meta">${metaHtml}<span class="acc-chevron">▼</span></div>
               </button>
               <div class="accordion-body"><table class="shift-table"><thead><tr><th>근무일</th><th>공정</th><th>세부공정</th><th>시간</th><th>세전</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
             </div>
