@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.40 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.41 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -749,7 +749,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.40</span>
+        <span class="brand-ver" id="appVersionBadge">v1.41</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -964,7 +964,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v1.40')
+      .setTitle('CouWork v1.41')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1391,11 +1391,8 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.40';
+      const APP_VERSION = '1.41';
 
-      /* ==========================================================
-         1. SECURITY & UTILITY HELPERS
-         ========================================================== */
       function escapeHtml(str) {
         if (str === null || str === undefined) return '';
         return String(str)
@@ -1454,20 +1451,13 @@ function apiPushAll(payload) {
         }
       }
 
-      /* ==========================================================
-         2. STORAGE KEYS (4-PART STRUCTURE)
-         ========================================================== */
       const KEY_CENTERS = 'couwork_centers';
       const KEY_SETTINGS = 'couwork_settings';
       const KEY_WAGES = 'couwork_wages_yearly';
       const RECORD_PREFIX = 'couwork_records_';
       const KEY_GAS_SYNC_META = 'couwork_gas_sync_meta';
-      // 필요 시 아래 상수에 실제 Google OAuth 클라이언트 ID를 넣어두면 별도 입력 없이 바로 사용할 수 있습니다.
       const DEFAULT_GOOGLE_CLIENT_ID = '861279542083-1plsqvgvv1ng9qp32lbjifrdhjrmn1e4.apps.googleusercontent.com';
 
-      /* ==========================================================
-         2-0-A. GOOGLE IDENTITY SERVICES (GIS) HELPER
-         ========================================================== */
       const GoogleAuthBridge = (() => {
         let scriptLoadingPromise = null;
 
@@ -1532,12 +1522,10 @@ function apiPushAll(payload) {
           if (!clientId) {
             return {
               ok: false,
-              error: 'Google OAuth 클라이언트 ID가 설정되지 않았습니다. 설정 화면이나 로그인 창에 클라이언트 ID를 입력하세요.'
+              error: 'Google OAuth 클라이언트 ID가 설정되지 않았습니다.'
             };
           }
-
           await loadGisScript();
-
           return new Promise((resolve, reject) => {
             let settled = false;
             const finishReject = (err) => {
@@ -1558,16 +1546,10 @@ function apiPushAll(payload) {
                 reasonMsg.includes('NotAllowedError') ||
                 reasonMsg.toLowerCase().includes('fedcm')
               ) {
-                if (typeof event.preventDefault === 'function') {
-                  event.preventDefault();
-                }
-                finishReject(new Error(
-                  '현재 미리보기(iframe) 환경에서는 브라우저 권한 정책(identity-credentials-get)으로 인해 Google 로그인 프롬프트가 차단될 수 있습니다. ' +
-                  'https://couwork.github.io/couwork/ 를 새 브라우저 탭에서 직접 열어 테스트해 주세요.'
-                ));
+                if (typeof event.preventDefault === 'function') event.preventDefault();
+                finishReject(new Error('현재 환경에서는 Google 로그인 프롬프트가 차단될 수 있습니다. 새 브라우저 탭에서 열어 주세요.'));
               }
             };
-
             window.addEventListener('unhandledrejection', onUnhandledFedCmRejection);
 
             try {
@@ -1603,10 +1585,7 @@ function apiPushAll(payload) {
                   const reason = typeof notification.getNotDisplayedReason === 'function'
                     ? notification.getNotDisplayedReason()
                     : '';
-                  finishReject(new Error(
-                    `구글 로그인 창이 표시되지 않았습니다 (${reason || '미표시'}). ` +
-                    `새 브라우저 탭(https://couwork.github.io/couwork/)에서 열거나 Cloud Console의 승인된 자바스크립트 원본(https://couwork.github.io)을 확인하세요.`
-                  ));
+                  finishReject(new Error(`구글 로그인 창이 표시되지 않았습니다 (${reason || '미표시'}).`));
                 }
               });
             } catch (err) {
@@ -1616,16 +1595,9 @@ function apiPushAll(payload) {
           });
         }
 
-        return {
-          getClientId,
-          loadGisScript,
-          signInWithGoogle
-        };
+        return { getClientId, loadGisScript, signInWithGoogle };
       })();
 
-      /* ==========================================================
-         2-0. GAS BRIDGE MODULE (REAL GAS + PREVIEW SIMULATION)
-         ========================================================== */
       const GasBridge = (() => {
         function isGasWebApp() {
           const hasScriptRun = typeof google !== 'undefined'
@@ -1654,15 +1626,7 @@ function apiPushAll(payload) {
               lastErrorMsg: parsed.lastErrorMsg || ''
             };
           } catch (err) {
-            return {
-              email: '',
-              sheetId: '',
-              sheetUrl: '',
-              dataVersion: 1,
-              lastSuccessAt: '',
-              lastErrorAt: '',
-              lastErrorMsg: ''
-            };
+            return { email: '', sheetId: '', sheetUrl: '', dataVersion: 1, lastSuccessAt: '', lastErrorAt: '', lastErrorMsg: '' };
           }
         }
 
@@ -1677,33 +1641,17 @@ function apiPushAll(payload) {
           for (let i = 0; i < localStorage.length; i++) {
             const key = localStorage.key(i);
             if (!key) continue;
-            if (
-              key === KEY_CENTERS ||
-              key === KEY_SETTINGS ||
-              key === KEY_WAGES ||
-              key.startsWith(RECORD_PREFIX)
-            ) {
-              try {
-                partitions[key] = JSON.parse(localStorage.getItem(key));
-              } catch (err) {
-                partitions[key] = localStorage.getItem(key);
-              }
+            if (key === KEY_CENTERS || key === KEY_SETTINGS || key === KEY_WAGES || key.startsWith(RECORD_PREFIX)) {
+              try { partitions[key] = JSON.parse(localStorage.getItem(key)); } catch (err) { partitions[key] = localStorage.getItem(key); }
             }
           }
           return partitions;
         }
 
         function applyPartitionsToLocal(partitions) {
-          if (!partitions || typeof partitions !== 'object') {
-            throw new Error('유효한 파티션 데이터가 없습니다.');
-          }
+          if (!partitions || typeof partitions !== 'object') throw new Error('유효한 파티션 데이터가 없습니다.');
           Object.keys(partitions).forEach((key) => {
-            if (
-              key === KEY_CENTERS ||
-              key === KEY_SETTINGS ||
-              key === KEY_WAGES ||
-              key.startsWith(RECORD_PREFIX)
-            ) {
+            if (key === KEY_CENTERS || key === KEY_SETTINGS || key === KEY_WAGES || key.startsWith(RECORD_PREFIX)) {
               const val = partitions[key];
               if (val !== null && val !== undefined) {
                 localStorage.setItem(key, typeof val === 'string' ? val : JSON.stringify(val));
@@ -1726,24 +1674,18 @@ function apiPushAll(payload) {
                 }
                 resolve(res);
               })
-              .withFailureHandler((err) => {
-                reject(new Error((err && err.message) || 'GAS 서버 호출 중 오류가 발생했습니다.'));
-              })[fnName](payload);
+              .withFailureHandler((err) => reject(new Error((err && err.message) || 'GAS 서버 호출 오류')))[fnName](payload);
           });
         }
 
         async function syncSessionInfo(sheetUrl) {
           const meta = getSyncMeta();
           const targetUrl = String(sheetUrl || meta.sheetUrl || '').trim();
-
           if (typeof google !== 'undefined' && google.script && typeof google.script.run === 'function') {
             try {
               const res = await callGasServer('apiGetSessionInfo', targetUrl);
               if (!res.ok) {
-                const errMeta = saveSyncMeta({
-                  lastErrorAt: new Date().toLocaleString('ko-KR'),
-                  lastErrorMsg: res.error || 'GAS 세션 정보를 불러오지 못했습니다.'
-                });
+                const errMeta = saveSyncMeta({ lastErrorAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: res.error || 'GAS 세션 정보 실패' });
                 return { ok: false, error: errMeta.lastErrorMsg, meta: errMeta };
               }
               const okMeta = saveSyncMeta({
@@ -1756,28 +1698,15 @@ function apiPushAll(payload) {
               });
               return { ok: true, meta: okMeta };
             } catch (err) {
-              const errMeta = saveSyncMeta({
-                lastErrorAt: new Date().toLocaleString('ko-KR'),
-                lastErrorMsg: err.message
-              });
+              const errMeta = saveSyncMeta({ lastErrorAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: err.message });
               return { ok: false, error: err.message, meta: errMeta };
             }
           }
-
           if (meta.email || meta.sheetUrl || meta.sheetId) {
-            const okMeta = saveSyncMeta({
-              sheetUrl: targetUrl || meta.sheetUrl,
-              lastSuccessAt: new Date().toLocaleString('ko-KR'),
-              lastErrorMsg: ''
-            });
+            const okMeta = saveSyncMeta({ sheetUrl: targetUrl || meta.sheetUrl, lastSuccessAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: '' });
             return { ok: true, meta: okMeta };
           }
-
-          return {
-            ok: false,
-            error: '연결된 GAS 계정 또는 스프레드시트 정보가 없습니다.',
-            meta
-          };
+          return { ok: false, error: '연결된 GAS 계정 또는 스프레드시트 정보가 없습니다.', meta };
         }
 
         function hydrateInitialUser() {
@@ -1797,7 +1726,6 @@ function apiPushAll(payload) {
           const targetUrl = String(sheetUrl || meta.sheetUrl || '').trim();
           const baseVersion = Number(meta.dataVersion || 1);
           const forceOverwrite = Boolean(options.forceOverwrite);
-
           if (typeof google !== 'undefined' && google.script && typeof google.script.run === 'function') {
             try {
               const res = await callGasServer('apiPushAll', {
@@ -1807,17 +1735,8 @@ function apiPushAll(payload) {
                 partitions: collectAllPartitions()
               });
               if (!res.ok) {
-                const errMeta = saveSyncMeta({
-                  lastErrorAt: new Date().toLocaleString('ko-KR'),
-                  lastErrorMsg: res.error || '시트 내보내기 실패'
-                });
-                return {
-                  ok: false,
-                  code: res.code || 'ERROR',
-                  error: errMeta.lastErrorMsg,
-                  serverVersion: res.serverVersion,
-                  meta: errMeta
-                };
+                const errMeta = saveSyncMeta({ lastErrorAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: res.error || '시트 내보내기 실패' });
+                return { ok: false, code: res.code || 'ERROR', error: errMeta.lastErrorMsg, serverVersion: res.serverVersion, meta: errMeta };
               }
               const okMeta = saveSyncMeta({
                 email: res.userEmail || meta.email,
@@ -1829,64 +1748,36 @@ function apiPushAll(payload) {
               });
               return { ok: true, meta: okMeta };
             } catch (err) {
-              const errMeta = saveSyncMeta({
-                lastErrorAt: new Date().toLocaleString('ko-KR'),
-                lastErrorMsg: err.message
-              });
+              const errMeta = saveSyncMeta({ lastErrorAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: err.message });
               return { ok: false, code: 'ERROR', error: err.message, meta: errMeta };
             }
           }
-
           if (!targetUrl) {
             const msg = '웹 앱 URL을 먼저 입력하세요.';
-            const errMeta = saveSyncMeta({
-              lastErrorAt: new Date().toLocaleString('ko-KR'),
-              lastErrorMsg: msg
-            });
+            const errMeta = saveSyncMeta({ lastErrorAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: msg });
             return { ok: false, code: 'INVALID_URL', error: msg, meta: errMeta };
           }
-
           if (!forceOverwrite && meta.dataVersion < 2 && options.simulateConflict) {
             const msg = `동기화 충돌: 시트 버전(v2)이 현재 로컬 기준 버전(v${baseVersion})보다 최신입니다.`;
-            const errMeta = saveSyncMeta({
-              lastErrorAt: new Date().toLocaleString('ko-KR'),
-              lastErrorMsg: msg
-            });
-            return {
-              ok: false,
-              code: 'CONFLICT',
-              error: msg,
-              serverVersion: 2,
-              meta: errMeta
-            };
+            const errMeta = saveSyncMeta({ lastErrorAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: msg });
+            return { ok: false, code: 'CONFLICT', error: msg, serverVersion: 2, meta: errMeta };
           }
-
           const nextVer = forceOverwrite ? Math.max(baseVersion + 1, 3) : baseVersion + 1;
-          const okMeta = saveSyncMeta({
-            sheetUrl: targetUrl,
-            dataVersion: nextVer,
-            lastSuccessAt: new Date().toLocaleString('ko-KR'),
-            lastErrorMsg: ''
-          });
+          const okMeta = saveSyncMeta({ sheetUrl: targetUrl, dataVersion: nextVer, lastSuccessAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: '' });
           return { ok: true, meta: okMeta };
         }
 
         async function importFromSheet(sheetUrl) {
           const meta = getSyncMeta();
           const targetUrl = String(sheetUrl || meta.sheetUrl || '').trim();
-
           if (typeof google !== 'undefined' && google.script && typeof google.script.run === 'function') {
             try {
               const res = await callGasServer('apiPullAll', targetUrl);
               if (!res.ok || !res.partitions || typeof res.partitions !== 'object') {
                 const msg = (res && res.error) || '시트에서 유효한 데이터를 받지 못했습니다.';
-                const errMeta = saveSyncMeta({
-                  lastErrorAt: new Date().toLocaleString('ko-KR'),
-                  lastErrorMsg: msg
-                });
+                const errMeta = saveSyncMeta({ lastErrorAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: msg });
                 return { ok: false, error: msg, meta: errMeta };
               }
-
               applyPartitionsToLocal(res.partitions);
               const okMeta = saveSyncMeta({
                 email: res.userEmail || meta.email,
@@ -1898,47 +1789,23 @@ function apiPushAll(payload) {
               });
               return { ok: true, meta: okMeta };
             } catch (err) {
-              const errMeta = saveSyncMeta({
-                lastErrorAt: new Date().toLocaleString('ko-KR'),
-                lastErrorMsg: err.message
-              });
+              const errMeta = saveSyncMeta({ lastErrorAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: err.message });
               return { ok: false, error: err.message, meta: errMeta };
             }
           }
-
           if (!targetUrl) {
             const msg = '불러올 웹 앱 URL을 먼저 입력하세요.';
-            const errMeta = saveSyncMeta({
-              lastErrorAt: new Date().toLocaleString('ko-KR'),
-              lastErrorMsg: msg
-            });
+            const errMeta = saveSyncMeta({ lastErrorAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: msg });
             return { ok: false, error: msg, meta: errMeta };
           }
-
           const nextVer = Math.max(Number(meta.dataVersion || 1), 2);
-          const okMeta = saveSyncMeta({
-            sheetUrl: targetUrl,
-            dataVersion: nextVer,
-            lastSuccessAt: new Date().toLocaleString('ko-KR'),
-            lastErrorMsg: ''
-          });
+          const okMeta = saveSyncMeta({ sheetUrl: targetUrl, dataVersion: nextVer, lastSuccessAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: '' });
           return { ok: true, meta: okMeta };
         }
 
-        return {
-          isGasWebApp,
-          getSyncMeta,
-          saveSyncMeta,
-          hydrateInitialUser,
-          syncSessionInfo,
-          exportToSheet,
-          importFromSheet
-        };
+        return { isGasWebApp, getSyncMeta, saveSyncMeta, hydrateInitialUser, syncSessionInfo, exportToSheet, importFromSheet };
       })();
 
-      /* ==========================================================
-         3. INITIAL DATA (CENTERS, HOLIDAYS, WAGE TABLE)
-         ========================================================== */
       const INITIAL_CENTERS = [
         { corp: 'CFS', region: '서울', name: '서울1', code: 'SEL1', temp: '상온' },
         { corp: 'CFS', region: '경기', name: '경기광주1', code: 'KKW1', temp: '상온' },
@@ -2109,9 +1976,6 @@ function apiPushAll(payload) {
         { centerType: 'CLS_FC', shift: '주간숏', procGroup: 'ANY', start: '12:00', end: '18:00', base: 56760, holiday: null }
       ];
 
-      /* ==========================================================
-         4. STATE & STORAGE HELPERS
-         ========================================================== */
       const state = {
         view: 'main',
         calYear: 2026,
@@ -2160,9 +2024,7 @@ function apiPushAll(payload) {
         try {
           const sRaw = localStorage.getItem(KEY_SETTINGS);
           if (sRaw) state.settings = { ...state.settings, ...JSON.parse(sRaw) };
-        } catch (err) {
-          // 기본값 유지
-        }
+        } catch (err) {}
 
         try {
           const wRaw = localStorage.getItem(KEY_WAGES);
@@ -2177,41 +2039,24 @@ function apiPushAll(payload) {
 
         GasBridge.hydrateInitialUser();
         const syncMeta = GasBridge.getSyncMeta();
-        if (syncMeta.sheetUrl && !state.settings.sheetUrl) {
-          state.settings.sheetUrl = syncMeta.sheetUrl;
-        }
+        if (syncMeta.sheetUrl && !state.settings.sheetUrl) state.settings.sheetUrl = syncMeta.sheetUrl;
         if (syncMeta.email && !state.settings.googleUser) {
-          state.settings.googleUser = {
-            name: syncMeta.email.split('@')[0] || 'GAS 사용자',
-            email: syncMeta.email
-          };
+          state.settings.googleUser = { name: syncMeta.email.split('@')[0] || 'GAS 사용자', email: syncMeta.email };
         }
       }
 
-      function saveCenters() {
-        localStorage.setItem(KEY_CENTERS, JSON.stringify(state.centers));
-      }
-
-      function saveSettings() {
-        localStorage.setItem(KEY_SETTINGS, JSON.stringify(state.settings));
-      }
-
-      function saveWages() {
-        localStorage.setItem(KEY_WAGES, JSON.stringify(state.wagesYearly));
-      }
+      function saveCenters() { localStorage.setItem(KEY_CENTERS, JSON.stringify(state.centers)); }
+      function saveSettings() { localStorage.setItem(KEY_SETTINGS, JSON.stringify(state.settings)); }
+      function saveWages() { localStorage.setItem(KEY_WAGES, JSON.stringify(state.wagesYearly)); }
 
       function getRecordsByYYMM(yymm) {
         try {
           const raw = localStorage.getItem(RECORD_PREFIX + yymm);
           return raw ? JSON.parse(raw) : [];
-        } catch (err) {
-          return [];
-        }
+        } catch (err) { return []; }
       }
 
-      function saveRecordsByYYMM(yymm, list) {
-        localStorage.setItem(RECORD_PREFIX + yymm, JSON.stringify(list));
-      }
+      function saveRecordsByYYMM(yymm, list) { localStorage.setItem(RECORD_PREFIX + yymm, JSON.stringify(list)); }
 
       function getAllRecords() {
         const all = [];
@@ -2221,18 +2066,13 @@ function apiPushAll(payload) {
             try {
               const arr = JSON.parse(localStorage.getItem(key));
               if (Array.isArray(arr)) all.push(...arr);
-            } catch (err) {
-              // 무시
-            }
+            } catch (err) {}
           }
         }
         return all;
       }
 
-      function getRecordByDate(dateStr) {
-        const list = getRecordsByYYMM(getYYMM(dateStr));
-        return list.find((r) => r.date === dateStr) || null;
-      }
+      function getRecordByDate(dateStr) { return getRecordsByYYMM(getYYMM(dateStr)).find((r) => r.date === dateStr) || null; }
 
       function upsertRecord(record) {
         const yymm = getYYMM(record.date);
@@ -2245,13 +2085,9 @@ function apiPushAll(payload) {
 
       function deleteRecordByDate(dateStr) {
         const yymm = getYYMM(dateStr);
-        const list = getRecordsByYYMM(yymm).filter((r) => r.date !== dateStr);
-        saveRecordsByYYMM(yymm, list);
+        saveRecordsByYYMM(yymm, getRecordsByYYMM(yymm).filter((r) => r.date !== dateStr));
       }
 
-      /* ==========================================================
-         5. WAGE & CALCULATION ENGINE
-         ========================================================== */
       function timeToMinutes(t) {
         if (!t || !t.includes(':')) return 0;
         const [h, m] = t.split(':').map(Number);
@@ -2266,25 +2102,12 @@ function apiPushAll(payload) {
       }
 
       function getBreakHours(centerType, shift) {
-        if (centerType.startsWith('CLS')) return 0.5;
+        if (centerType === 'CLS' || centerType.startsWith('CLS')) return 0.5;
         if (shift.includes('숏')) return 0.5;
         return 1.0;
       }
 
-      function getProcGroup(proc) {
-        return proc === 'HUB' ? 'HUB' : 'GENERAL';
-      }
-
-      function isArcCenterSelected() {
-        const typeVal = document.getElementById('workCenterType')?.value || '';
-        const searchEl = document.getElementById('workCenterSearch');
-        const code = String(searchEl?.dataset?.selectedCode || searchEl?.value || '').toUpperCase();
-        const centerObj = state.centers.find((c) =>
-          (c.code && c.code.toUpperCase() === code) || (c.name && code.includes(c.name.toUpperCase()))
-        );
-        const temp = String(centerObj?.temp || '');
-        return typeVal === '상온반품' || temp === '상온반품' || code.includes('GOY3') || code.includes('YEO1') || code.includes('INC49') || code.includes('GYS2') || code.includes('SIH3');
-      }
+      function getProcGroup(proc) { return proc === 'HUB' ? 'HUB' : 'GENERAL'; }
 
       function applyArcProcessIfNeeded(centerObj) {
         const typeVal = document.getElementById('workCenterType')?.value || '';
@@ -2292,9 +2115,7 @@ function apiPushAll(payload) {
         const code = String(centerObj?.code || '').toUpperCase();
         if (typeVal === '상온반품' || temp === '상온반품' || code === 'GOY3' || code === 'YEO1' || code === 'INC49' || code === 'GYS2' || code === 'SIH3') {
           const procEl = document.getElementById('workProcess');
-          if (procEl && procEl.value !== 'AR') {
-            procEl.value = 'AR';
-          }
+          if (procEl && procEl.value !== 'AR') procEl.value = 'AR';
         }
       }
 
@@ -2322,18 +2143,13 @@ function apiPushAll(payload) {
             || WAGE_RULES.find((r) => r.centerType === effectiveCenterType && !r.ambiguous);
           if (fallbackRule) {
             const amt = isHoliday && fallbackRule.holiday ? fallbackRule.holiday : (fallbackRule.base || 0);
-            return {
-              status: 'NO_HOLIDAY',
-              amount: amt,
-              message: `임금 확인 필요: ${startTime}~${endTime} 규칙 미등록 (근접 기준 ${fallbackRule.start}~${fallbackRule.end} 참고 표시)`
-            };
+            return { status: 'NO_HOLIDAY', amount: amt, message: `임금 확인 필요: ${startTime}~${endTime} 규칙 미등록 (근접 기준 ${fallbackRule.start}~${fallbackRule.end} 참고 표시)` };
           }
           return { status: 'MISSING', amount: 0, message: '임금 확인 필요: 등록된 근무시간/공정 조합이 없습니다.' };
         }
         if (candidates.some((c) => c.ambiguous)) {
           return { status: 'AMBIGUOUS', amount: 0, message: '임금 확인 필요: 01:00~09:00 복수 임금 존재 (세전액 직접 입력 권장)' };
         }
-
         const rule = candidates[0];
         if (isHoliday) {
           if (rule.holiday === null || rule.holiday === undefined) {
@@ -2361,43 +2177,31 @@ function apiPushAll(payload) {
       function syncAttendanceFlags(startTime, endTime) {
         const startDelta = shortestSignedDeltaHours(state.baseStartTime, startTime);
         const endDelta = shortestSignedDeltaHours(state.baseEndTime, endTime);
-
         const startEl = document.getElementById('workStartTime');
         const endEl = document.getElementById('workEndTime');
 
         if (!startEl.readOnly || Math.abs(startDelta) >= 0.01) {
-          if (startDelta < -0.01) {
-            state.isEarlyStart = true;
-            state.isLateStart = false;
-          } else if (startDelta > 0.01) {
-            state.isLateStart = true;
-            state.isEarlyStart = false;
-          } else {
-            state.isEarlyStart = false;
-            state.isLateStart = false;
-          }
+          state.isEarlyStart = startDelta < -0.01;
+          state.isLateStart = startDelta > 0.01;
         }
-
         if (!endEl.readOnly || Math.abs(endDelta) >= 0.01) {
-          if (endDelta > 0.01) {
-            state.isOvertime = true;
-            state.isEarlyLeave = false;
-          } else if (endDelta < -0.01) {
-            state.isEarlyLeave = true;
-            state.isOvertime = false;
-          } else {
-            state.isOvertime = false;
-            state.isEarlyLeave = false;
-          }
+          state.isOvertime = endDelta > 0.01;
+          state.isEarlyLeave = endDelta < -0.01;
         }
-
         return { startDelta, endDelta };
       }
 
       function calculateWorkDraft() {
         const dateStr = document.getElementById('workDate').value || '2026-12-18';
         const year = Number(dateStr.split('-')[0]) || 2026;
-        const centerType = document.getElementById('workCenterType').value;
+        const rawCenterType = document.getElementById('workCenterType').value;
+        const selCodeForCalc = resolveSelectedCodeFromForm();
+        const matchedCenterForCalc = selCodeForCalc
+          ? state.centers.find((c) => c.code && c.code.toUpperCase() === selCodeForCalc)
+          : null;
+        const centerType = rawCenterType === 'ALL'
+          ? (matchedCenterForCalc ? inferCenterType(matchedCenterForCalc) : '상온')
+          : rawCenterType;
         const shift = document.getElementById('workShift').value;
         const proc = document.getElementById('workProcess').value;
         const startTime = document.getElementById('workStartTime').value || '08:00';
@@ -2408,43 +2212,35 @@ function apiPushAll(payload) {
 
         syncAttendanceFlags(startTime, endTime);
 
-        const breakHrs = getBreakHours(centerType, shift);
+        const corpKey = (matchedCenterForCalc && matchedCenterForCalc.corp)
+          ? matchedCenterForCalc.corp
+          : ((centerType === '캠프' || centerType.startsWith('CLS')) ? 'CLS' : 'CFS');
+        const breakHrs = getBreakHours(corpKey, shift);
         const baseGrossHrs = Math.max(0, calcDurationHours(state.baseStartTime, state.baseEndTime) - breakHrs);
         const actualGrossHrs = Math.max(0, calcDurationHours(startTime, endTime) - breakHrs);
         const deltaHrs = Number((actualGrossHrs - baseGrossHrs).toFixed(2));
         const extraHrs = Math.max(0, deltaHrs);
         const shortfallHrs = Math.max(0, Number((-deltaHrs).toFixed(2)));
-        const hourlyRate = getHourlyRate(year, centerType, proc);
+        const hourlyRate = getHourlyRate(year, corpKey, proc);
 
         const ruleResult = lookupWageRule(centerType, shift, proc, state.baseStartTime, state.baseEndTime, isHoliday);
         const basePay = ruleResult.status === 'OK' || ruleResult.status === 'NO_HOLIDAY' ? Number(ruleResult.amount) || 0 : 0;
 
-        const extraPay = (state.isEarlyStart || state.isOvertime) && extraHrs > 0
-          ? Math.round(extraHrs * hourlyRate * 1.5)
-          : 0;
-        const deductionPay = (state.isLateStart || state.isEarlyLeave) && shortfallHrs > 0
-          ? Math.round(shortfallHrs * hourlyRate)
-          : 0;
+        const extraPay = (state.isEarlyStart || state.isOvertime) && extraHrs > 0 ? Math.round(extraHrs * hourlyRate * 1.5) : 0;
+        const deductionPay = (state.isLateStart || state.isEarlyLeave) && shortfallHrs > 0 ? Math.round(shortfallHrs * hourlyRate) : 0;
         const adjPay = extraPay - deductionPay;
 
-        const corpKey = (centerType === '캠프' || centerType.startsWith('CLS')) ? 'CLS' : 'CFS';
         const weekInfo = estimateWeeklyHolidayForDate(dateStr, corpKey, Math.max(0, basePay + adjPay));
         const autoGross = Math.max(0, basePay + adjPay + incentive + transport);
 
         let grossPay = autoGross;
-        if (state.grossPayManuallyEdited) {
-          grossPay = Math.max(0, Number(document.getElementById('workGrossPay').value) || 0);
-        } else {
-          document.getElementById('workGrossPay').value = grossPay;
-        }
+        if (state.grossPayManuallyEdited) grossPay = Math.max(0, Number(document.getElementById('workGrossPay').value) || 0);
+        else document.getElementById('workGrossPay').value = grossPay;
 
         const autoNet = estimateNetForSingleShift(dateStr, corpKey, grossPay, transport);
         let netPay = autoNet;
-        if (state.netPayManuallyEdited) {
-          netPay = Math.max(0, Number(document.getElementById('workNetPay').value) || 0);
-        } else {
-          document.getElementById('workNetPay').value = netPay;
-        }
+        if (state.netPayManuallyEdited) netPay = Math.max(0, Number(document.getElementById('workNetPay').value) || 0);
+        else document.getElementById('workNetPay').value = netPay;
 
         const warnBox = document.getElementById('wageWarnBox');
         if (ruleResult.message) {
@@ -2467,33 +2263,19 @@ function apiPushAll(payload) {
         document.getElementById('calcEarlyOt').textContent = flags.length ? flags.join(' + ') : '없음';
 
         const startBadge = document.getElementById('badgeEarlyStart');
-        if (state.isLateStart) {
-          startBadge.textContent = '지각';
-          startBadge.style.display = 'inline-flex';
-        } else if (state.isEarlyStart) {
-          startBadge.textContent = '조출';
-          startBadge.style.display = 'inline-flex';
-        } else {
-          startBadge.style.display = 'none';
-        }
+        if (state.isLateStart) { startBadge.textContent = '지각'; startBadge.style.display = 'inline-flex'; }
+        else if (state.isEarlyStart) { startBadge.textContent = '조출'; startBadge.style.display = 'inline-flex'; }
+        else { startBadge.style.display = 'none'; }
 
         const endBadge = document.getElementById('badgeOvertime');
-        if (state.isEarlyLeave) {
-          endBadge.textContent = '조퇴';
-          endBadge.style.display = 'inline-flex';
-        } else if (state.isOvertime) {
-          endBadge.textContent = '연장';
-          endBadge.style.display = 'inline-flex';
-        } else {
-          endBadge.style.display = 'none';
-        }
+        if (state.isEarlyLeave) { endBadge.textContent = '조퇴'; endBadge.style.display = 'inline-flex'; }
+        else if (state.isOvertime) { endBadge.textContent = '연장'; endBadge.style.display = 'inline-flex'; }
+        else { endBadge.style.display = 'none'; }
 
         document.getElementById('calcBasePay').textContent = formatWon(basePay);
         document.getElementById('calcExtraPay').textContent = adjPay < 0 ? `-${formatWon(Math.abs(adjPay))}` : formatWon(adjPay);
         document.getElementById('calcWeeklyHoliday').textContent = formatWon(weekInfo.allowance);
-        document.getElementById('netPayLabel').textContent = state.netPayManuallyEdited
-          ? '세후액 (사용자 수정됨, 원)'
-          : '예상 세후액 (자동계산, 원)';
+        document.getElementById('netPayLabel').textContent = state.netPayManuallyEdited ? '세후액 (사용자 수정됨, 원)' : '예상 세후액 (자동계산, 원)';
 
         return {
           baseHours: Number(baseGrossHrs.toFixed(2)),
@@ -2510,9 +2292,8 @@ function apiPushAll(payload) {
 
       function getSundayOfWeek(dateStr) {
         const d = parseDateStr(dateStr);
-        const day = d.getDay();
         const sun = new Date(d);
-        sun.setDate(d.getDate() - day);
+        sun.setDate(d.getDate() - d.getDay());
         return toDateStr(sun);
       }
 
@@ -2525,18 +2306,10 @@ function apiPushAll(payload) {
           tmp.setDate(sunDate.getDate() + i);
           weekDates.push(toDateStr(tmp));
         }
-
-        const all = getAllRecords();
-        const map = new Map(all.map((r) => [r.date, r]));
+        const map = new Map(getAllRecords().map((r) => [r.date, r]));
         map.set(dateStr, { ...(map.get(dateStr) || {}), date: dateStr, corp });
-
-        const corpShifts = weekDates
-          .map((dt) => map.get(dt))
-          .filter((r) => r && (r.corp || 'CFS') === corp);
-
-        if (corpShifts.length < 5) {
-          return { count: corpShifts.length, allowance: 0 };
-        }
+        const corpShifts = weekDates.map((dt) => map.get(dt)).filter((r) => r && (r.corp || 'CFS') === corp);
+        if (corpShifts.length < 5) return { count: corpShifts.length, allowance: 0 };
 
         const draftStart = document.getElementById('workStartTime')?.value;
         const draftEnd = document.getElementById('workEndTime')?.value;
@@ -2552,47 +2325,28 @@ function apiPushAll(payload) {
       function estimateNetForSingleShift(dateStr, corp, grossPay, transport) {
         const taxable = Math.max(0, grossPay - transport);
         if (taxable <= 0) return grossPay;
-
-        const all = getAllRecords()
-          .filter((r) => (r.corp || 'CFS') === corp)
-          .sort((a, b) => a.date.localeCompare(b.date));
-
+        const all = getAllRecords().filter((r) => (r.corp || 'CFS') === corp).sort((a, b) => a.date.localeCompare(b.date));
         const idx = all.findIndex((r) => r.date === dateStr);
         const dayIndex = idx >= 0 ? idx + 1 : all.length + 1;
-
-        if (dayIndex <= 7) {
-          const empIns = Math.round(taxable * 0.009);
-          const indIns = Math.round(taxable * 0.006);
-          return Math.max(0, grossPay - empIns - indIns);
-        }
-        if (dayIndex === 8 || dayIndex === 9) {
-          const workerShare = Math.round(35000);
-          return Math.max(0, grossPay - workerShare);
-        }
-        const fourMajorWorker = Math.round(taxable * 0.094);
-        return Math.max(0, grossPay - fourMajorWorker);
+        if (dayIndex <= 7) return Math.max(0, grossPay - Math.round(taxable * 0.009) - Math.round(taxable * 0.006));
+        if (dayIndex === 8 || dayIndex === 9) return Math.max(0, grossPay - 35000);
+        return Math.max(0, grossPay - Math.round(taxable * 0.094));
       }
-
 
       function getWeeklyHolidayAccrualMonth(record) {
         const fallback = (record && record.date) ? record.date.slice(0, 7) : '';
         if (!record || !record.date) return fallback;
         const corp = record.corp || 'CFS';
-        const sunStr = getSundayOfWeek(record.date);
-        const sunDate = parseDateStr(sunStr);
-        const weekDates = [];
+        const sunDate = parseDateStr(getSundayOfWeek(record.date));
+        const weekSet = new Set();
         for (let i = 0; i < 7; i++) {
           const tmp = new Date(sunDate);
           tmp.setDate(sunDate.getDate() + i);
-          weekDates.push(toDateStr(tmp));
+          weekSet.add(toDateStr(tmp));
         }
-        const weekSet = new Set(weekDates);
-        const weekCorpRecs = getAllRecords()
-          .filter((r) => r && weekSet.has(r.date) && (r.corp || 'CFS') === corp)
-          .sort((a, b) => a.date.localeCompare(b.date));
+        const weekCorpRecs = getAllRecords().filter((r) => r && weekSet.has(r.date) && (r.corp || 'CFS') === corp).sort((a, b) => a.date.localeCompare(b.date));
         if (weekCorpRecs.length < 5) return fallback;
-        const fifth = weekCorpRecs[4];
-        return (fifth && fifth.date) ? fifth.date.slice(0, 7) : fallback;
+        return weekCorpRecs[4].date.slice(0, 7);
       }
 
       function recalculateWeeklyHolidayAcrossMonths(yymm) {
@@ -2600,11 +2354,8 @@ function apiPushAll(payload) {
         const monthIdx = Number(yymm.slice(2, 4)) - 1;
         const firstDay = new Date(year, monthIdx, 1);
         const lastDay = new Date(year, monthIdx + 1, 0);
-        const startScan = new Date(firstDay);
-        startScan.setDate(firstDay.getDate() - 7);
-        const endScan = new Date(lastDay);
-        endScan.setDate(lastDay.getDate() + 7);
-
+        const startScan = new Date(firstDay); startScan.setDate(firstDay.getDate() - 7);
+        const endScan = new Date(lastDay); endScan.setDate(lastDay.getDate() + 7);
         const touchedYYMM = new Set([yymm]);
         const cursor = new Date(startScan);
         while (cursor <= endScan) {
@@ -2617,66 +2368,41 @@ function apiPushAll(payload) {
       function recalculateMonthNetAndWeekly(yymm) {
         const list = getRecordsByYYMM(yymm);
         if (!list.length) return;
-
         ['CFS', 'CLS'].forEach((corp) => {
-          const corpList = list
-            .filter((r) => (r.corp || 'CFS') === corp)
-            .sort((a, b) => a.date.localeCompare(b.date));
-
+          const corpList = list.filter((r) => (r.corp || 'CFS') === corp).sort((a, b) => a.date.localeCompare(b.date));
           const weekGroups = new Map();
           corpList.forEach((r) => {
             const wk = getSundayOfWeek(r.date);
             if (!weekGroups.has(wk)) weekGroups.set(wk, []);
             weekGroups.get(wk).push(r);
           });
-
           weekGroups.forEach((shifts) => {
             if (shifts.length >= 5) {
               const sumPay = shifts.reduce((s, x) => s + (Number(x.basePay) || 0) + (Number(x.extraPay) || 0), 0);
               const perShift = Math.round((sumPay / shifts.length) / shifts.length);
               const accrualMonth = shifts[4].date.slice(0, 7);
-              shifts.forEach((x) => {
-                x.weeklyHolidayAllowance = perShift;
-                x.weeklyHolidayAccrualMonth = accrualMonth;
-              });
+              shifts.forEach((x) => { x.weeklyHolidayAllowance = perShift; x.weeklyHolidayAccrualMonth = accrualMonth; });
             } else {
-              shifts.forEach((x) => {
-                x.weeklyHolidayAllowance = 0;
-                x.weeklyHolidayAccrualMonth = x.date.slice(0, 7);
-              });
+              shifts.forEach((x) => { x.weeklyHolidayAllowance = 0; x.weeklyHolidayAccrualMonth = x.date.slice(0, 7); });
             }
           });
-
           corpList.forEach((r, i) => {
             if (r.netPayManual) return;
             const dayNum = i + 1;
             const gross = Number(r.grossPay) || 0;
-            const nonTax = Number(r.transport) || 0;
-            const taxable = Math.max(0, gross - nonTax);
-            if (dayNum <= 7) {
-              r.netPay = Math.max(0, gross - Math.round(taxable * 0.015));
-            } else if (dayNum === 8 || dayNum === 9) {
-              r.netPay = Math.max(0, gross - 35000);
-            } else {
-              r.netPay = Math.max(0, gross - Math.round(taxable * 0.094));
-            }
+            const taxable = Math.max(0, gross - (Number(r.transport) || 0));
+            if (dayNum <= 7) r.netPay = Math.max(0, gross - Math.round(taxable * 0.015));
+            else if (dayNum === 8 || dayNum === 9) r.netPay = Math.max(0, gross - 35000);
+            else r.netPay = Math.max(0, gross - Math.round(taxable * 0.094));
           });
         });
-
         saveRecordsByYYMM(yymm, list);
       }
 
-      /* ==========================================================
-         6. RENDERING: HEADER, CALENDAR, STATS, ANNUAL, SETTINGS
-         ========================================================== */
       function renderGoogleBadge() {
         const btn = document.getElementById('btnGoogleLogin');
         const syncMeta = GasBridge.getSyncMeta();
-        const activeUser = state.settings.googleUser || (syncMeta.email ? {
-          name: syncMeta.email.split('@')[0] || 'GAS 사용자',
-          email: syncMeta.email
-        } : null);
-
+        const activeUser = state.settings.googleUser || (syncMeta.email ? { name: syncMeta.email.split('@')[0] || 'GAS 사용자', email: syncMeta.email } : null);
         if (activeUser && activeUser.email) {
           btn.classList.add('signed-in');
           btn.textContent = `✓ ${activeUser.email}`;
@@ -2689,9 +2415,7 @@ function apiPushAll(payload) {
       function formatCenterLabel(record) {
         const mode = state.settings.centerDisplayMode || 'ko';
         const found = state.centers.find((c) => c.code === record.centerCode || c.name === record.centerName);
-        if (mode === 'en') {
-          return record.centerCode || (found && found.code) || record.centerName || '-';
-        }
+        if (mode === 'en') return record.centerCode || (found && found.code) || record.centerName || '-';
         return record.centerName || (found && found.name) || record.centerCode || '-';
       }
 
@@ -2702,17 +2426,13 @@ function apiPushAll(payload) {
         document.getElementById('monthlyStatsTitle').textContent = `${year}년 ${month + 1}월 월간 통계`;
 
         const firstDay = new Date(year, month, 1);
-        const startDate = new Date(firstDay);
-        startDate.setDate(1 - firstDay.getDay());
-
+        const startDate = new Date(firstDay); startDate.setDate(1 - firstDay.getDay());
         const lastDay = new Date(year, month + 1, 0);
-        const endDate = new Date(lastDay);
-        endDate.setDate(lastDay.getDate() + (6 - lastDay.getDay()));
+        const endDate = new Date(lastDay); endDate.setDate(lastDay.getDate() + (6 - lastDay.getDay()));
 
         const todayStr = toDateStr(new Date());
         const holidays = new Set(KR_HOLIDAYS[year] || []);
         const leaveDay = Number(state.settings.annualLeaveDay) || 0;
-
         const allRecords = getAllRecords();
         const recordMap = new Map(allRecords.map((r) => [r.date, r]));
 
@@ -2723,12 +2443,10 @@ function apiPushAll(payload) {
         while (cursor <= endDate) {
           const weekTr = document.createElement('tr');
           const weekDates = [];
-
           for (let i = 0; i < 7; i++) {
             const cellDate = new Date(cursor);
             const dateStr = toDateStr(cellDate);
             weekDates.push(dateStr);
-
             const td = document.createElement('td');
             const isOtherMonth = cellDate.getMonth() !== month;
             const dow = cellDate.getDay();
@@ -2742,22 +2460,15 @@ function apiPushAll(payload) {
 
             const topDiv = document.createElement('div');
             topDiv.className = 'cal-cell-top';
-
             const daySpan = document.createElement('span');
             daySpan.className = 'cal-day-num';
             daySpan.textContent = String(cellDate.getDate());
             topDiv.appendChild(daySpan);
 
             if (leaveDay > 0 && cellDate.getDate() === leaveDay && !isOtherMonth) {
-              const leaveBadge = document.createElement('span');
-              leaveBadge.className = 'badge-leave';
-              leaveBadge.textContent = '연차기준';
-              topDiv.appendChild(leaveBadge);
+              const b = document.createElement('span'); b.className = 'badge-leave'; b.textContent = '연차기준'; topDiv.appendChild(b);
             } else if (holidays.has(dateStr)) {
-              const holBadge = document.createElement('span');
-              holBadge.className = 'badge-holiday';
-              holBadge.textContent = '공휴일';
-              topDiv.appendChild(holBadge);
+              const b = document.createElement('span'); b.className = 'badge-holiday'; b.textContent = '공휴일'; topDiv.appendChild(b);
             }
             td.appendChild(topDiv);
 
@@ -2767,43 +2478,27 @@ function apiPushAll(payload) {
               const isCls = (rec.corp || '').startsWith('CLS');
               const isWarn = rec.wageStatus && rec.wageStatus !== 'OK';
               entry.className = 'cal-entry' + (isCls ? ' cls' : '') + (isWarn ? ' warn' : '');
-
-              const l1 = document.createElement('div');
-              l1.className = 'cal-line-1';
-              l1.textContent = formatCenterLabel(rec);
-
-              const l2 = document.createElement('div');
-              l2.className = 'cal-line-2';
-              l2.textContent = `${rec.process || ''} · ${rec.shift || ''}`;
-
-              const l3 = document.createElement('div');
-              l3.className = 'cal-line-3';
-              l3.textContent = isWarn ? '임금확인필요' : formatWon(rec.grossPay);
-
-              entry.appendChild(l1);
-              entry.appendChild(l2);
-              entry.appendChild(l3);
+              const l1 = document.createElement('div'); l1.className = 'cal-line-1'; l1.textContent = formatCenterLabel(rec);
+              const l2 = document.createElement('div'); l2.className = 'cal-line-2'; l2.textContent = `${rec.process || ''} · ${rec.shift || ''}`;
+              const l3 = document.createElement('div'); l3.className = 'cal-line-3'; l3.textContent = isWarn ? '임금확인필요' : formatWon(rec.grossPay);
+              entry.appendChild(l1); entry.appendChild(l2); entry.appendChild(l3);
               td.appendChild(entry);
             }
-
             td.addEventListener('click', () => openWorkModal(dateStr));
             weekTr.appendChild(td);
             cursor.setDate(cursor.getDate() + 1);
           }
-
           tbody.appendChild(weekTr);
 
           const summaryTr = document.createElement('tr');
           const summaryTd = document.createElement('td');
           summaryTd.colSpan = 7;
           summaryTd.className = 'week-summary-cell';
-
           const weekRecs = weekDates.map((d) => recordMap.get(d)).filter(Boolean);
           const wkHours = weekRecs.reduce((s, r) => s + (Number(r.actualHours) || 0), 0);
           const wkGross = weekRecs.reduce((s, r) => s + (Number(r.grossPay) || 0) + (Number(r.weeklyHolidayAllowance) || 0), 0);
           const wkNet = weekRecs.reduce((s, r) => s + (Number(r.netPay) || 0) + (Number(r.weeklyHolidayAllowance) || 0), 0);
           const wkCenters = rankCenters(weekRecs);
-
           summaryTd.innerHTML = `
             <div class="week-summary-flex">
               <span class="ws-item"><span class="ws-label">주간 근무</span><span class="ws-val">${wkHours.toFixed(1)}시간 (${weekRecs.length}일)</span></span>
@@ -2815,7 +2510,6 @@ function apiPushAll(payload) {
           summaryTr.appendChild(summaryTd);
           tbody.appendChild(summaryTr);
         }
-
         renderMonthlyStats(year, month, allRecords);
       }
 
@@ -2825,18 +2519,12 @@ function apiPushAll(payload) {
           const label = formatCenterLabel(r);
           counts.set(label, (counts.get(label) || 0) + 1);
         });
-        return Array.from(counts.entries())
-          .map(([label, days]) => ({ label, days }))
-          .sort((a, b) => {
-            if (b.days !== a.days) return b.days - a.days;
-            return a.label.localeCompare(b.label, 'ko');
-          });
+        return Array.from(counts.entries()).map(([label, days]) => ({ label, days })).sort((a, b) => (b.days - a.days) || a.label.localeCompare(b.label, 'ko'));
       }
 
       function renderMonthlyStats(year, month, allRecords) {
         const ymKey = `${year}-${pad2(month + 1)}`;
-        const prefix = `${ymKey}-`;
-        const monthRecs = allRecords.filter((r) => r.date.startsWith(prefix));
+        const monthRecs = allRecords.filter((r) => r.date.startsWith(`${ymKey}-`));
         const totalHours = monthRecs.reduce((s, r) => s + (Number(r.actualHours) || 0), 0);
         const totalWeeklyHoliday = allRecords
           .filter((r) => (r.weeklyHolidayAccrualMonth || getWeeklyHolidayAccrualMonth(r)) === ymKey)
@@ -2845,221 +2533,101 @@ function apiPushAll(payload) {
         const totalNet = monthRecs.reduce((s, r) => s + (Number(r.netPay) || 0), 0) + totalWeeklyHoliday;
 
         document.getElementById('monthlyStatsGrid').innerHTML = `
-          <div class="stat-box">
-            <div class="stat-label">월간 총 근무시간</div>
-            <div class="stat-value">${totalHours.toFixed(1)}시간</div>
-            <div class="stat-note">총 ${monthRecs.length}일 근무</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">월간 총 세전 (주휴 포함)</div>
-            <div class="stat-value primary">${formatWon(totalGross)}</div>
-            <div class="stat-note">예상 주휴수당 ${formatWon(totalWeeklyHoliday)}</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">월간 총 세후</div>
-            <div class="stat-value success">${formatWon(totalNet)}</div>
-            <div class="stat-note">일별 4대보험 기준 합산</div>
-          </div>
+          <div class="stat-box"><div class="stat-label">월간 총 근무시간</div><div class="stat-value">${totalHours.toFixed(1)}시간</div><div class="stat-note">총 ${monthRecs.length}일 근무</div></div>
+          <div class="stat-box"><div class="stat-label">월간 총 세전 (주휴 포함)</div><div class="stat-value primary">${formatWon(totalGross)}</div><div class="stat-note">예상 주휴수당 ${formatWon(totalWeeklyHoliday)}</div></div>
+          <div class="stat-box"><div class="stat-label">월간 총 세후</div><div class="stat-value success">${formatWon(totalNet)}</div><div class="stat-note">일별 4대보험 기준 합산</div></div>
         `;
-
         const ranked = rankCenters(monthRecs);
         const rankEl = document.getElementById('monthlyCenterRank');
-        if (!ranked.length) {
-          rankEl.innerHTML = '<span class="card-sub">이번 달 근무 기록이 없습니다.</span>';
-        } else {
-          rankEl.innerHTML = ranked.map((item, idx) => `
-            <span class="rank-pill">
-              <span class="rank-num">${idx + 1}</span>
-              <span>${escapeHtml(item.label)}</span>
-              <span class="card-sub">${item.days}일</span>
-            </span>
-          `).join('');
-        }
+        rankEl.innerHTML = !ranked.length
+          ? '<span class="card-sub">이번 달 근무 기록이 없습니다.</span>'
+          : ranked.map((item, idx) => `<span class="rank-pill"><span class="rank-num">${idx + 1}</span><span>${escapeHtml(item.label)}</span><span class="card-sub">${item.days}일</span></span>`).join('');
       }
 
       function renderCenterStats() {
         const allRecords = getAllRecords();
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const ninetyDaysAgo = new Date(today);
-        ninetyDaysAgo.setDate(today.getDate() - 90);
-
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const ninetyDaysAgo = new Date(today); ninetyDaysAgo.setDate(today.getDate() - 90);
         const byCenter = new Map();
         allRecords.forEach((r) => {
           const key = r.centerCode || r.centerName;
           if (!key) return;
-          if (!byCenter.has(key)) {
-            byCenter.set(key, {
-              key,
-              label: formatCenterLabel(r),
-              corp: r.corp || 'CFS',
-              records: []
-            });
-          }
+          if (!byCenter.has(key)) byCenter.set(key, { key, label: formatCenterLabel(r), corp: r.corp || 'CFS', records: [] });
           byCenter.get(key).records.push(r);
         });
-
-        const activeList = [];
-        const inactiveList = [];
-
+        const activeList = [], inactiveList = [];
         byCenter.forEach((item) => {
           item.records.sort((a, b) => b.date.localeCompare(a.date));
           const lastDateStr = item.records[0].date;
-          const lastDate = parseDateStr(lastDateStr);
-          const diffDays = Math.max(0, Math.round((today - lastDate) / (1000 * 60 * 60 * 24)));
+          const diffDays = Math.max(0, Math.round((today - parseDateStr(lastDateStr)) / 86400000));
           const days90 = item.records.filter((r) => parseDateStr(r.date) >= ninetyDaysAgo).length;
-
           const entry = { ...item, lastDateStr, diffDays, days90 };
-          if (days90 > 0) activeList.push(entry);
-          else inactiveList.push(entry);
+          if (days90 > 0) activeList.push(entry); else inactiveList.push(entry);
         });
-
-        activeList.sort((a, b) => {
-          if (b.days90 !== a.days90) return b.days90 - a.days90;
-          return a.label.localeCompare(b.label, 'ko');
-        });
-
+        activeList.sort((a, b) => (b.days90 - a.days90) || a.label.localeCompare(b.label, 'ko'));
         inactiveList.sort((a, b) => a.label.localeCompare(b.label, 'ko'));
-
         const listToRender = state.centerTab === 'active' ? activeList : inactiveList;
         const container = document.getElementById('centerStatsList');
-
         if (!listToRender.length) {
           container.innerHTML = `<div class="empty-state">${state.centerTab === 'active' ? '90일 내 근무 이력이 있는 센터가 없습니다.' : '90일 초과 비활성 센터가 없습니다.'}</div>`;
           return;
         }
-
         container.innerHTML = listToRender.map((item) => {
-          const rowsHtml = item.records.map((r) => `
-            <tr>
-              <td>${escapeHtml(r.date)}</td>
-              <td>${escapeHtml(r.process || '-')}</td>
-              <td>${escapeHtml(r.detail || '-')}</td>
-              <td>${Number(r.actualHours || 0).toFixed(1)}h</td>
-              <td>${formatWon(r.grossPay)}</td>
-            </tr>
-          `).join('');
-
+          const rowsHtml = item.records.map((r) => `<tr><td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.process || '-')}</td><td>${escapeHtml(r.detail || '-')}</td><td>${Number(r.actualHours || 0).toFixed(1)}h</td><td>${formatWon(r.grossPay)}</td></tr>`).join('');
           return `
             <div class="accordion-item">
               <button type="button" class="accordion-header" data-acc-toggle>
-                <div class="acc-title">
-                  <span class="tag ${item.corp.startsWith('CLS') ? 'tag-cls' : 'tag-cfs'}">${escapeHtml(item.corp)}</span>
-                  <span>${escapeHtml(item.label)}</span>
-                </div>
-                <div class="acc-meta">
-                  ${state.centerTab === 'active'
-                    ? `<span>90일 내 <strong>${item.days90}일</strong></span><span>최종근무: ${escapeHtml(item.lastDateStr)}</span>`
-                    : `<span>경과 <strong>${item.diffDays}일</strong></span><span>최종근무: ${escapeHtml(item.lastDateStr)}</span>`
-                  }
-                  <span class="acc-chevron">▼</span>
-                </div>
+                <div class="acc-title"><span class="tag ${item.corp.startsWith('CLS') ? 'tag-cls' : 'tag-cfs'}">${escapeHtml(item.corp)}</span><span>${escapeHtml(item.label)}</span></div>
+                <div class="acc-meta">${state.centerTab === 'active' ? `<span>90일 내 <strong>${item.days90}일</strong></span><span>최종근무: ${escapeHtml(item.lastDateStr)}</span>` : `<span>경과 <strong>${item.diffDays}일</strong></span><span>최종근무: ${escapeHtml(item.lastDateStr)}</span>`}<span class="acc-chevron">▼</span></div>
               </button>
-              <div class="accordion-body">
-                <table class="shift-table">
-                  <thead>
-                    <tr><th>근무일</th><th>공정</th><th>세부공정</th><th>시간</th><th>세전</th></tr>
-                  </thead>
-                  <tbody>${rowsHtml}</tbody>
-                </table>
-              </div>
+              <div class="accordion-body"><table class="shift-table"><thead><tr><th>근무일</th><th>공정</th><th>세부공정</th><th>시간</th><th>세전</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
             </div>
           `;
         }).join('');
-
-        container.querySelectorAll('[data-acc-toggle]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            btn.parentElement.classList.toggle('open');
-          });
-        });
+        container.querySelectorAll('[data-acc-toggle]').forEach((btn) => btn.addEventListener('click', () => btn.parentElement.classList.toggle('open')));
       }
 
       function renderAnnualOverview() {
         const y = state.annualYear;
         document.getElementById('annualYearTitle').textContent = `${y}년`;
-
         const isLeap = (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
         const totalYearDays = isLeap ? 366 : 365;
         const holidays = KR_HOLIDAYS[y] || [];
-        const weekdayHolidays = holidays.filter((hStr) => {
-          const d = parseDateStr(hStr);
-          return d.getFullYear() === y && d.getDay() !== 0 && d.getDay() !== 6;
-        }).length;
+        const weekdayHolidays = holidays.filter((hStr) => { const d = parseDateStr(hStr); return d.getFullYear() === y && d.getDay() !== 0 && d.getDay() !== 6; }).length;
         const scheduledDays = Math.max(1, totalYearDays - 104 - weekdayHolidays);
-
         const allRecordsForYear = getAllRecords();
         const yearRecords = allRecordsForYear.filter((r) => r.date.startsWith(`${y}-`));
         const workedDays = yearRecords.length;
         const ratePct = Math.min(100, Number(((workedDays / scheduledDays) * 100).toFixed(1)));
         const totalHrs = yearRecords.reduce((s, r) => s + (Number(r.actualHours) || 0), 0);
-        const yearWkTotal = allRecordsForYear
-          .filter((r) => (r.weeklyHolidayAccrualMonth || getWeeklyHolidayAccrualMonth(r)).startsWith(`${y}-`))
-          .reduce((s, r) => s + (Number(r.weeklyHolidayAllowance) || 0), 0);
+        const yearWkTotal = allRecordsForYear.filter((r) => (r.weeklyHolidayAccrualMonth || getWeeklyHolidayAccrualMonth(r)).startsWith(`${y}-`)).reduce((s, r) => s + (Number(r.weeklyHolidayAllowance) || 0), 0);
         const totalGross = yearRecords.reduce((s, r) => s + (Number(r.grossPay) || 0), 0) + yearWkTotal;
         const totalNet = yearRecords.reduce((s, r) => s + (Number(r.netPay) || 0), 0) + yearWkTotal;
 
         document.getElementById('annualSummaryTop').innerHTML = `
-          <div class="stat-box">
-            <div class="stat-label">소정근무일</div>
-            <div class="stat-value">${scheduledDays}일</div>
-            <div class="stat-note">${totalYearDays}일 - 주말(104) - 평일공휴일(${weekdayHolidays})</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">실제 출근 / 출근율</div>
-            <div class="stat-value primary">${workedDays}일 (${ratePct}%)</div>
-            <div class="stat-note">연간 총 ${totalHrs.toFixed(1)}시간</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">연간 총 세전</div>
-            <div class="stat-value">${formatWon(totalGross)}</div>
-            <div class="stat-note">주휴수당 포함</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">연간 총 세후</div>
-            <div class="stat-value success">${formatWon(totalNet)}</div>
-            <div class="stat-note">일별 4대보험 기준</div>
-          </div>
+          <div class="stat-box"><div class="stat-label">소정근무일</div><div class="stat-value">${scheduledDays}일</div><div class="stat-note">${totalYearDays}일 - 주말(104) - 평일공휴일(${weekdayHolidays})</div></div>
+          <div class="stat-box"><div class="stat-label">실제 출근 / 출근율</div><div class="stat-value primary">${workedDays}일 (${ratePct}%)</div><div class="stat-note">연간 총 ${totalHrs.toFixed(1)}시간</div></div>
+          <div class="stat-box"><div class="stat-label">연간 총 세전</div><div class="stat-value">${formatWon(totalGross)}</div><div class="stat-note">주휴수당 포함</div></div>
+          <div class="stat-box"><div class="stat-label">연간 총 세후</div><div class="stat-value success">${formatWon(totalNet)}</div><div class="stat-note">일별 4대보험 기준</div></div>
         `;
         document.getElementById('annualProgressBar').style.width = `${ratePct}%`;
 
-        const weekdayHolidaySet = new Set(
-          holidays.filter((hStr) => {
-            const d = parseDateStr(hStr);
-            return d.getFullYear() === y && d.getDay() !== 0 && d.getDay() !== 6;
-          })
-        );
-        const mBody = document.getElementById('annualMonthlyBody');
-        mBody.innerHTML = Array.from({ length: 12 }, (_, idx) => {
+        const weekdayHolidaySet = new Set(holidays.filter((hStr) => { const d = parseDateStr(hStr); return d.getFullYear() === y && d.getDay() !== 0 && d.getDay() !== 6; }));
+        document.getElementById('annualMonthlyBody').innerHTML = Array.from({ length: 12 }, (_, idx) => {
           const daysInMonth = new Date(y, idx + 1, 0).getDate();
           let mScheduled = 0;
           for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
             const dt = new Date(y, idx, dayNum);
-            const dow = dt.getDay();
-            if (dow !== 0 && dow !== 6 && !weekdayHolidaySet.has(toDateStr(dt))) {
-              mScheduled++;
-            }
+            if (dt.getDay() !== 0 && dt.getDay() !== 6 && !weekdayHolidaySet.has(toDateStr(dt))) mScheduled++;
           }
           const mKey = `${y}-${pad2(idx + 1)}`;
-          const mPrefix = `${mKey}-`;
-          const mRecs = yearRecords.filter((r) => r.date.startsWith(mPrefix));
+          const mRecs = yearRecords.filter((r) => r.date.startsWith(`${mKey}-`));
           const mHrs = mRecs.reduce((s, r) => s + (Number(r.actualHours) || 0), 0);
-          const mWk = allRecordsForYear
-            .filter((r) => (r.weeklyHolidayAccrualMonth || getWeeklyHolidayAccrualMonth(r)) === mKey)
-            .reduce((s, r) => s + (Number(r.weeklyHolidayAllowance) || 0), 0);
+          const mWk = allRecordsForYear.filter((r) => (r.weeklyHolidayAccrualMonth || getWeeklyHolidayAccrualMonth(r)) === mKey).reduce((s, r) => s + (Number(r.weeklyHolidayAllowance) || 0), 0);
           const mGross = mRecs.reduce((s, r) => s + (Number(r.grossPay) || 0), 0) + mWk;
           const mNet = mRecs.reduce((s, r) => s + (Number(r.netPay) || 0), 0) + mWk;
           const mRank = rankCenters(mRecs).map((c) => `${c.label} (${c.days}일)`).join(', ') || '-';
-          return `
-            <tr>
-              <td><strong>${idx + 1}월</strong></td>
-              <td>${mRecs.length}일</td>
-              <td>${mScheduled}일</td>
-              <td>${mHrs.toFixed(1)}h</td>
-              <td>${formatWon(mGross)}</td>
-              <td>${formatWon(mNet)}</td>
-              <td>${escapeHtml(mRank)}</td>
-            </tr>
-          `;
+          return `<tr><td><strong>${idx + 1}월</strong></td><td>${mRecs.length}일</td><td>${mScheduled}일</td><td>${mHrs.toFixed(1)}h</td><td>${formatWon(mGross)}</td><td>${formatWon(mNet)}</td><td>${escapeHtml(mRank)}</td></tr>`;
         }).join('');
 
         const centerMap = new Map();
@@ -3068,55 +2636,27 @@ function apiPushAll(payload) {
           if (!centerMap.has(key)) centerMap.set(key, { label: formatCenterLabel(r), records: [] });
           centerMap.get(key).records.push(r);
         });
-
         const accContainer = document.getElementById('annualCenterAccordions');
         const rankedCenters = Array.from(centerMap.values()).sort((a, b) => b.records.length - a.records.length);
         if (!rankedCenters.length) {
           accContainer.innerHTML = '<div class="empty-state">해당 연도의 근무 기록이 없습니다.</div>';
         } else {
           accContainer.innerHTML = rankedCenters.map((c) => {
-            const rows = c.records.sort((a, b) => b.date.localeCompare(a.date)).map((r) => `
-              <tr>
-                <td>${escapeHtml(r.date)}</td>
-                <td>${escapeHtml(r.process || '-')}</td>
-                <td>${escapeHtml(r.detail || '-')}</td>
-                <td>${Number(r.actualHours || 0).toFixed(1)}h</td>
-                <td>${formatWon(r.grossPay)}</td>
-              </tr>
-            `).join('');
-            return `
-              <div class="accordion-item">
-                <button type="button" class="accordion-header" data-acc-toggle>
-                  <div class="acc-title"><span>${escapeHtml(c.label)}</span><span class="tag tag-cfs">${c.records.length}일</span></div>
-                  <div class="acc-meta"><span>상세내역 보기</span><span class="acc-chevron">▼</span></div>
-                </button>
-                <div class="accordion-body">
-                  <table class="shift-table">
-                    <thead><tr><th>근무일</th><th>공정</th><th>세부공정</th><th>시간</th><th>세전</th></tr></thead>
-                    <tbody>${rows}</tbody>
-                  </table>
-                </div>
-              </div>
-            `;
+            const rows = c.records.sort((a, b) => b.date.localeCompare(a.date)).map((r) => `<tr><td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.process || '-')}</td><td>${escapeHtml(r.detail || '-')}</td><td>${Number(r.actualHours || 0).toFixed(1)}h</td><td>${formatWon(r.grossPay)}</td></tr>`).join('');
+            return `<div class="accordion-item"><button type="button" class="accordion-header" data-acc-toggle><div class="acc-title"><span>${escapeHtml(c.label)}</span><span class="tag tag-cfs">${c.records.length}일</span></div><div class="acc-meta"><span>상세내역 보기</span><span class="acc-chevron">▼</span></div></button><div class="accordion-body"><table class="shift-table"><thead><tr><th>근무일</th><th>공정</th><th>세부공정</th><th>시간</th><th>세전</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
           }).join('');
-
-          accContainer.querySelectorAll('[data-acc-toggle]').forEach((btn) => {
-            btn.addEventListener('click', () => btn.parentElement.classList.toggle('open'));
-          });
+          accContainer.querySelectorAll('[data-acc-toggle]').forEach((btn) => btn.addEventListener('click', () => btn.parentElement.classList.toggle('open')));
         }
       }
 
       function renderSettingsView() {
         const sy = state.settingsYear;
         document.getElementById('settingsYearTitle').textContent = `${sy}년`;
-        if (!state.wagesYearly[sy]) {
-          state.wagesYearly[sy] = { cfsFc: 10390, cfsHub: 10630, cls: 10320 };
-        }
+        if (!state.wagesYearly[sy]) state.wagesYearly[sy] = { cfsFc: 10390, cfsHub: 10630, cls: 10320 };
         const w = state.wagesYearly[sy];
         document.getElementById('wageCfsFc').value = w.cfsFc;
         document.getElementById('wageCfsHub').value = w.cfsHub;
         document.getElementById('wageCls').value = w.cls;
-
         document.getElementById('inputAnnualLeaveDay').value = state.settings.annualLeaveDay || '';
         document.getElementById('inputSheetUrl').value = state.settings.sheetUrl || '';
 
@@ -3131,9 +2671,7 @@ function apiPushAll(payload) {
         if (isGas) {
           envBadge.className = 'tag tag-fresh';
           envBadge.textContent = 'GAS 웹 앱 연결됨';
-          envHint.textContent = syncMeta.email
-            ? `접속 계정: ${syncMeta.email} (사용자별 전용 시트 자동 연결)`
-            : 'Google Apps Script 웹 앱 세션이 활성화되었습니다.';
+          envHint.textContent = syncMeta.email ? `접속 계정: ${syncMeta.email} (사용자별 전용 시트 자동 연결)` : 'Google Apps Script 웹 앱 세션이 활성화되었습니다.';
         } else {
           envBadge.className = 'tag tag-warn';
           envBadge.textContent = 'GAS 미연결 / 미리보기 모드';
@@ -3150,9 +2688,6 @@ function apiPushAll(payload) {
         `;
       }
 
-      /* ==========================================================
-         7. WORK INPUT MODAL & QUICK TIME BUTTONS
-         ========================================================== */
       const ALLOWED_CENTER_TYPES = ['상온', '상온반품', '캠프', '신선', '신선이관', '신선나우'];
 
       function normalizeCenterType(rawType, center) {
@@ -3177,33 +2712,15 @@ function apiPushAll(payload) {
         const temp = String(center.temp || '').trim();
         if (ALLOWED_CENTER_TYPES.includes(temp)) return temp;
         if (temp === '반품') return '상온반품';
-        const corp = String(center.corp || 'CFS').toUpperCase();
-        return corp === 'CLS' ? '상온' : '상온';
-      }
-
-      function isFreshFamilyType(centerType) {
-        return centerType === '신선' || centerType === '신선이관' || centerType === '신선나우';
-      }
-
-      function isCoreFamilyType(centerType) {
-        return centerType === '상온' || centerType === '상온반품';
+        return '상온';
       }
 
       function getFilteredCenters(query = '') {
         const typeVal = document.getElementById('workCenterType').value;
         const q = query.trim().toLowerCase();
-
         return state.centers
-          .filter((c) => {
-            if (typeVal === 'ALL') return true;
-            return inferCenterType(c) === typeVal;
-          })
-          .filter((c) => {
-            if (!q) return true;
-            return (c.code || '').toLowerCase().includes(q)
-              || (c.name || '').toLowerCase().includes(q)
-              || (c.region || '').toLowerCase().includes(q);
-          })
+          .filter((c) => (typeVal === 'ALL' ? true : inferCenterType(c) === typeVal))
+          .filter((c) => !q || (c.code || '').toLowerCase().includes(q) || (c.name || '').toLowerCase().includes(q) || (c.region || '').toLowerCase().includes(q))
           .sort((a, b) => (a.code || '').localeCompare(b.code || '', 'en'));
       }
 
@@ -3243,10 +2760,8 @@ function apiPushAll(payload) {
       function getTopRecentCenters(dateStr, limit = 3) {
         const target = dateStr || document.getElementById('workDate').value || toDateStr(new Date());
         const baseDate = parseDateStr(target);
-        const minDate = new Date(baseDate);
-        minDate.setDate(baseDate.getDate() - 90);
+        const minDate = new Date(baseDate); minDate.setDate(baseDate.getDate() - 90);
         const minStr = toDateStr(minDate);
-
         const counts = new Map();
         getAllRecords().forEach((r) => {
           if (!r || !r.date || r.date < minStr || r.date > target) return;
@@ -3255,76 +2770,40 @@ function apiPushAll(payload) {
           const prev = counts.get(key);
           if (prev) {
             prev.count += 1;
-            if (r.date > prev.lastDate) {
-              prev.lastDate = r.date;
-              prev.centerType = r.centerType || prev.centerType;
-              prev.corp = r.corp || prev.corp;
-            }
+            if (r.date > prev.lastDate) { prev.lastDate = r.date; prev.centerType = r.centerType || prev.centerType; prev.corp = r.corp || prev.corp; }
           } else {
-            counts.set(key, {
-              code: r.centerCode || r.centerName,
-              name: r.centerName || r.centerCode,
-              centerType: r.centerType || '',
-              corp: r.corp || 'CFS',
-              count: 1,
-              lastDate: r.date
-            });
+            counts.set(key, { code: r.centerCode || r.centerName, name: r.centerName || r.centerCode, centerType: r.centerType || '', corp: r.corp || 'CFS', count: 1, lastDate: r.date });
           }
         });
-
-        return Array.from(counts.values())
-          .sort((a, b) => {
-            if (b.count !== a.count) return b.count - a.count;
-            if (b.lastDate !== a.lastDate) return b.lastDate.localeCompare(a.lastDate);
-            return (a.name || a.code).localeCompare(b.name || b.code, 'ko');
-          })
-          .slice(0, limit);
+        return Array.from(counts.values()).sort((a, b) => (b.count - a.count) || b.lastDate.localeCompare(a.lastDate) || (a.name || a.code).localeCompare(b.name || b.code, 'ko')).slice(0, limit);
       }
 
       function renderRecentCentersQuickButtons(dateStr) {
         const row = document.getElementById('recentCentersRow');
         if (!row) return;
         let topList = getTopRecentCenters(dateStr, 3);
-
-        // 최근 90일 내 기록이 없을 때도 클릭 가능한 기본 3개 센터 표시
         if (!topList.length) {
-          const fallbackCodes = ['INC34', 'SSU1', 'INC11'];
-          topList = fallbackCodes
-            .map((code) => state.centers.find((c) => c.code === code))
-            .filter(Boolean)
-            .map((c) => ({
-              code: c.code,
-              name: c.name,
-              centerType: inferCenterType(c),
-              corp: c.corp || 'CFS',
-              count: 0
-            }));
+          topList = ['INC34', 'SSU1', 'INC11'].map((code) => state.centers.find((c) => c.code === code)).filter(Boolean).map((c) => ({ code: c.code, name: c.name, centerType: inferCenterType(c), corp: c.corp || 'CFS', count: 0 }));
         }
-
         row.innerHTML = '';
         if (!topList.length) return;
-
         const searchEl = document.getElementById('workCenterSearch');
-        const curCode = (searchEl && searchEl.dataset && searchEl.dataset.selectedCode ? searchEl.dataset.selectedCode : '').toUpperCase();
+        const curCode = (searchEl?.dataset?.selectedCode || '').toUpperCase();
         const mode = state.settings.centerDisplayMode || 'ko';
-
         topList.forEach((item) => {
           const btn = document.createElement('button');
           btn.type = 'button';
-          const isMatch = curCode && curCode === String(item.code || '').toUpperCase();
-          btn.className = 'quick-chip' + (isMatch ? ' active' : '');
+          btn.className = 'quick-chip' + (curCode && curCode === String(item.code || '').toUpperCase() ? ' active' : '');
           const label = mode === 'en' ? item.code : item.name;
           btn.textContent = item.count > 0 ? `${label} (${item.count}회)` : label;
           btn.addEventListener('click', () => {
             const picked = state.centers.find((c) => c.code === item.code || c.name === item.name);
-            if (picked) {
-              document.getElementById('workCenterType').value = inferCenterType(picked);
-            } else if (item.centerType) {
-              document.getElementById('workCenterType').value = item.centerType === 'CLS_Camp' ? 'CLS_FC' : item.centerType;
-            }
+            if (picked) document.getElementById('workCenterType').value = inferCenterType(picked);
+            else if (item.centerType) document.getElementById('workCenterType').value = item.centerType === 'CLS_Camp' ? 'CLS_FC' : item.centerType;
             searchEl.value = mode === 'en' ? item.code : `${item.name} (${item.code})`;
             searchEl.dataset.selectedCode = item.code;
             searchEl.dataset.selectedName = item.name;
+            populateScopedCenterSelect(item.code);
             document.getElementById('centerSearchDropdown').classList.remove('open');
             applyDefaultTimesForSelection();
             calculateWorkDraft();
@@ -3337,21 +2816,17 @@ function apiPushAll(payload) {
       function resolveSelectedCodeFromForm() {
         const searchEl = document.getElementById('workCenterSearch');
         const rawVal = (searchEl && searchEl.value ? searchEl.value : '').toUpperCase();
-        return (
-          (searchEl && searchEl.dataset ? searchEl.dataset.selectedCode : '')
+        return ((searchEl && searchEl.dataset ? searchEl.dataset.selectedCode : '')
           || (rawVal.includes('SEN2') || rawVal.includes('성남2') ? 'SEN2' : '')
           || (rawVal.includes('BUC2') || rawVal.includes('부천2') ? 'BUC2' : '')
           || (rawVal.includes('INC17') || rawVal.includes('인천17') ? 'INC17' : '')
-          || (rawVal.includes('INC39') || rawVal.includes('인천39') ? 'INC39' : '')
-        ).toUpperCase();
+          || (rawVal.includes('INC39') || rawVal.includes('인천39') ? 'INC39' : '')).toUpperCase();
       }
 
       function applyDefaultTimesForSelection() {
         const rawType = document.getElementById('workCenterType').value;
         const selCode = resolveSelectedCodeFromForm();
-        const centerType = rawType === 'ALL'
-          ? inferCenterType(state.centers.find((c) => c.code === selCode))
-          : normalizeCenterType(rawType);
+        const centerType = rawType === 'ALL' ? inferCenterType(state.centers.find((c) => c.code === selCode)) : normalizeCenterType(rawType);
         const shift = document.getElementById('workShift').value;
         const proc = document.getElementById('workProcess').value;
         const procGroup = getProcGroup(proc);
@@ -3359,175 +2834,110 @@ function apiPushAll(payload) {
         const isSen2orBuc2 = selCode === 'SEN2' || selCode === 'BUC2';
         const isInc49 = selCode === 'INC49';
 
-        // 캠프(Camp): 기본설정시간 없음 -> 유저가 직접 시간 입력
         if (centerType === '캠프') {
-          state.isEarlyStart = false;
-          state.isOvertime = false;
-          state.grossPayManuallyEdited = false;
-          state.netPayManuallyEdited = false;
-          const startEl = document.getElementById('workStartTime');
-          const endEl = document.getElementById('workEndTime');
-          startEl.readOnly = false;
-          endEl.readOnly = false;
+          state.isEarlyStart = false; state.isOvertime = false; state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false;
+          document.getElementById('workStartTime').readOnly = false;
+          document.getElementById('workEndTime').readOnly = false;
           document.getElementById('quickStartRow').innerHTML = '';
           document.getElementById('quickEndRow').innerHTML = '';
           return;
         }
 
-        const effectiveType = (centerType === '상온반품' && isInc49)
-          ? '신선'
-          : (centerType === '상온반품' ? '상온' : centerType);
-
-        let defStart = '08:00';
-        let defEnd = '18:00';
-
+        const effectiveType = (centerType === '상온반품' && isInc49) ? '신선' : (centerType === '상온반품' ? '상온' : centerType);
+        let defStart = '08:00', defEnd = '18:00';
         if (effectiveType === '상온') {
           if (shift === '주간조') { defStart = '08:00'; defEnd = '18:00'; }
           else if (shift === '오후조') { defStart = '18:00'; defEnd = '04:00'; }
-          else if (shift === '심야조') {
-            defStart = procGroup === 'HUB' ? '20:00' : '21:00';
-            defEnd = procGroup === 'HUB' ? '05:00' : '06:00';
-          }
+          else if (shift === '심야조') { defStart = procGroup === 'HUB' ? '20:00' : '21:00'; defEnd = procGroup === 'HUB' ? '05:00' : '06:00'; }
         } else {
-          // 신선 / 신선이관 / 신선나우 (및 인천49 ARC 예외)
           if (shift === '주간조') { defStart = '08:00'; defEnd = '17:00'; }
           else if (shift === '주간숏') { defStart = '08:00'; defEnd = isSen2orBuc2 ? '11:30' : '12:30'; }
           else if (shift === '오후조') {
             if (isInc17or39) { defStart = '15:00'; defEnd = '00:00'; }
             else if (isSen2orBuc2) { defStart = '17:30'; defEnd = '02:30'; }
             else { defStart = '17:00'; defEnd = '02:00'; }
-          }
-          else if (shift === '심야조') { defStart = '21:00'; defEnd = '06:00'; }
+          } else if (shift === '심야조') { defStart = '21:00'; defEnd = '06:00'; }
           else if (shift === '심야숏') { defStart = '21:00'; defEnd = '02:00'; }
         }
 
-        state.baseStartTime = defStart;
-        state.baseEndTime = defEnd;
-        state.isEarlyStart = false;
-        state.isOvertime = false;
-        state.grossPayManuallyEdited = false;
-        state.netPayManuallyEdited = false;
-
+        state.baseStartTime = defStart; state.baseEndTime = defEnd;
+        state.isEarlyStart = false; state.isOvertime = false; state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false;
         document.getElementById('workStartTime').value = defStart;
         document.getElementById('workEndTime').value = defEnd;
         document.getElementById('workStartTime').readOnly = true;
         document.getElementById('workEndTime').readOnly = true;
-
         renderQuickTimeButtons();
       }
 
       function renderQuickTimeButtons() {
-        const centerType = document.getElementById('workCenterType').value;
+        const rawQtType = document.getElementById('workCenterType').value;
+        const selQtCenter = state.centers.find((c) => c.code && c.code.toUpperCase() === resolveSelectedCodeFromForm());
+        const centerType = rawQtType === 'ALL' ? (selQtCenter ? inferCenterType(selQtCenter) : '상온') : rawQtType;
         const shift = document.getElementById('workShift').value;
         const startRow = document.getElementById('quickStartRow');
         const endRow = document.getElementById('quickEndRow');
-        startRow.innerHTML = '';
-        endRow.innerHTML = '';
+        startRow.innerHTML = ''; endRow.innerHTML = '';
 
         const curStart = document.getElementById('workStartTime').value;
         const curEnd = document.getElementById('workEndTime').value;
-
-        let startOpts = [];
-        let endOpts = [];
-
+        let startOpts = [], endOpts = [];
         const mappedQtType = mapCenterTypeToWageKey(centerType, document.getElementById('workProcess').value);
-        if (mappedQtType === 'CFS_신선' && shift === '오후조') {
-          startOpts = ['15:00', '17:00', '17:30'];
-        } else if (mappedQtType === 'CFS_상온' && shift === '오후조') {
-          startOpts = ['18:00', '19:00'];
-        } else if (mappedQtType === 'CLS_FC') {
+
+        if (mappedQtType === 'CFS_신선' && shift === '오후조') startOpts = ['15:00', '17:00', '17:30'];
+        else if (mappedQtType === 'CFS_상온' && shift === '오후조') startOpts = ['18:00', '19:00'];
+        else if (mappedQtType === 'CLS_FC') {
           const clsPairMap = {
-            '오후조': [
-              { start: '18:00', end: '01:30', label: '18:00→01:30' },
-              { start: '18:00', end: '01:00', label: '18:00→01:00' },
-              { start: '19:00', end: '01:00', label: '19:00→01:00' }
-            ],
-            '심야조': [
-              { start: '01:00', end: '09:00', label: '01:00→09:00 (확인필요)' },
-              { start: '01:00', end: '08:00', label: '01:00→08:00' }
-            ],
-            '주간조': [
-              { start: '09:00', end: '19:00', label: '09:00→19:00' },
-              { start: '08:00', end: '18:00', label: '08:00→18:00' },
-              { start: '09:00', end: '18:00', label: '09:00→18:00' }
-            ],
-            '주간숏': [
-              { start: '09:00', end: '13:30', label: '09:00→13:30' },
-              { start: '08:00', end: '13:30', label: '08:00→13:30' },
-              { start: '12:00', end: '18:00', label: '12:00→18:00' }
-            ]
+            '오후조': [{ start: '18:00', end: '01:30', label: '18:00→01:30' }, { start: '18:00', end: '01:00', label: '18:00→01:00' }, { start: '19:00', end: '01:00', label: '19:00→01:00' }],
+            '심야조': [{ start: '01:00', end: '09:00', label: '01:00→09:00 (확인필요)' }, { start: '01:00', end: '08:00', label: '01:00→08:00' }],
+            '주간조': [{ start: '09:00', end: '19:00', label: '09:00→19:00' }, { start: '08:00', end: '18:00', label: '08:00→18:00' }, { start: '09:00', end: '18:00', label: '09:00→18:00' }],
+            '주간숏': [{ start: '09:00', end: '13:30', label: '09:00→13:30' }, { start: '08:00', end: '13:30', label: '08:00→13:30' }, { start: '12:00', end: '18:00', label: '12:00→18:00' }]
           };
           const clsPairs = clsPairMap[shift] || [];
           if (clsPairs.length) {
             clsPairs.forEach((p) => {
-              const btn = document.createElement('button');
-              btn.type = 'button';
+              const btn = document.createElement('button'); btn.type = 'button';
               btn.className = 'quick-chip' + (curStart === p.start && curEnd === p.end ? ' active' : '');
               btn.textContent = p.label;
               btn.addEventListener('click', () => {
-                document.getElementById('workStartTime').value = p.start;
-                document.getElementById('workEndTime').value = p.end;
-                state.baseStartTime = p.start;
-                state.baseEndTime = p.end;
-                state.isEarlyStart = false;
-                state.isLateStart = false;
-                state.isOvertime = false;
-                state.isEarlyLeave = false;
-                document.getElementById('workStartTime').readOnly = true;
-                document.getElementById('workEndTime').readOnly = true;
-                state.grossPayManuallyEdited = false;
-                state.netPayManuallyEdited = false;
-                renderQuickTimeButtons();
-                calculateWorkDraft();
+                document.getElementById('workStartTime').value = p.start; document.getElementById('workEndTime').value = p.end;
+                state.baseStartTime = p.start; state.baseEndTime = p.end;
+                state.isEarlyStart = false; state.isLateStart = false; state.isOvertime = false; state.isEarlyLeave = false;
+                document.getElementById('workStartTime').readOnly = true; document.getElementById('workEndTime').readOnly = true;
+                state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false;
+                renderQuickTimeButtons(); calculateWorkDraft();
               });
               startRow.appendChild(btn);
             });
             return;
           }
-        } else if (centerType === 'CFS_신선' && shift === '주간숏') {
-          endOpts = ['12:30', '11:30'];
-        } else if (centerType === 'CFS_신선' && shift === '심야숏') {
-          endOpts = ['02:00', '02:30'];
-        }
+        } else if (centerType === 'CFS_신선' && shift === '주간숏') endOpts = ['12:30', '11:30'];
+        else if (centerType === 'CFS_신선' && shift === '심야숏') endOpts = ['02:00', '02:30'];
 
         const pairMap = { '15:00': '00:00', '17:00': '02:00', '17:30': '02:30', '18:00': '04:00', '19:00': '04:00' };
         startOpts.forEach((t) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
+          const btn = document.createElement('button'); btn.type = 'button';
           btn.className = 'quick-chip' + (curStart === t ? ' active' : '');
           btn.textContent = (mappedQtType === 'CFS_신선' && shift === '오후조' && pairMap[t]) ? `${t}→${pairMap[t]}` : t;
           btn.addEventListener('click', () => {
-            document.getElementById('workStartTime').value = t;
-            state.baseStartTime = t;
+            document.getElementById('workStartTime').value = t; state.baseStartTime = t;
             if (mappedQtType === 'CFS_신선' && shift === '오후조' && pairMap[t]) {
-              const pairedEnd = pairMap[t];
-              document.getElementById('workEndTime').value = pairedEnd;
-              state.baseEndTime = pairedEnd;
+              const pairedEnd = pairMap[t]; document.getElementById('workEndTime').value = pairedEnd; state.baseEndTime = pairedEnd;
             }
-            state.isEarlyStart = false;
-            state.isOvertime = false;
-            document.getElementById('workStartTime').readOnly = true;
-            document.getElementById('workEndTime').readOnly = true;
-            state.grossPayManuallyEdited = false;
-            state.netPayManuallyEdited = false;
-            renderQuickTimeButtons();
-            calculateWorkDraft();
+            state.isEarlyStart = false; state.isOvertime = false;
+            document.getElementById('workStartTime').readOnly = true; document.getElementById('workEndTime').readOnly = true;
+            state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false;
+            renderQuickTimeButtons(); calculateWorkDraft();
           });
           startRow.appendChild(btn);
         });
-
         endOpts.forEach((t) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
+          const btn = document.createElement('button'); btn.type = 'button';
           btn.className = 'quick-chip' + (curEnd === t ? ' active' : '');
           btn.textContent = t;
           btn.addEventListener('click', () => {
-            document.getElementById('workEndTime').value = t;
-            state.baseEndTime = t;
-            state.grossPayManuallyEdited = false;
-            state.netPayManuallyEdited = false;
-            renderQuickTimeButtons();
-            calculateWorkDraft();
+            document.getElementById('workEndTime').value = t; state.baseEndTime = t;
+            state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false;
+            renderQuickTimeButtons(); calculateWorkDraft();
           });
           endRow.appendChild(btn);
         });
@@ -3537,20 +2947,13 @@ function apiPushAll(payload) {
         const sel = document.getElementById('workCenterScopedSelect');
         if (!sel) return;
         const typeVal = document.getElementById('workCenterType').value;
-        const list = state.centers
-          .filter((c) => typeVal === 'ALL' ? true : inferCenterType(c) === typeVal)
-          .sort((a, b) => (a.code || '').localeCompare(b.code || '', 'en'));
+        const list = state.centers.filter((c) => typeVal === 'ALL' ? true : inferCenterType(c) === typeVal).sort((a, b) => (a.code || '').localeCompare(b.code || '', 'en'));
         const mode = state.settings.centerDisplayMode || 'ko';
-        sel.innerHTML = '<option value="">-- 구분 내 센터 선택 (' + list.length + '개) --</option>' +
-          list.map((c) => {
-            const label = mode === 'en' ? `${c.code} (${c.name})` : `${c.name} (${c.code})`;
-            return `<option value="${escapeHtml(c.code)}">${escapeHtml(label)}</option>`;
-          }).join('');
-        if (selectedCode && list.some((c) => c.code === selectedCode)) {
-          sel.value = selectedCode;
-        } else {
-          sel.value = '';
-        }
+        sel.innerHTML = '<option value="">-- 구분 내 센터 선택 (' + list.length + '개) --</option>' + list.map((c) => {
+          const label = mode === 'en' ? `${c.code} (${c.name})` : `${c.name} (${c.code})`;
+          return `<option value="${escapeHtml(c.code)}">${escapeHtml(label)}</option>`;
+        }).join('');
+        sel.value = (selectedCode && list.some((c) => c.code === selectedCode)) ? selectedCode : '';
       }
 
       function setCenterInputMode(mode, opts = {}) {
@@ -3561,18 +2964,18 @@ function apiPushAll(payload) {
         const searchInp = document.getElementById('workCenterSearch');
         const typeSel = document.getElementById('workCenterType');
 
-        if (btnAll) btnAll.classList.toggle('active', state.centerInputMode === 'all');
-        if (btnScoped) btnScoped.classList.toggle('active', state.centerInputMode === 'scoped');
+        btnAll.classList.toggle('active', state.centerInputMode === 'all');
+        btnScoped.classList.toggle('active', state.centerInputMode === 'scoped');
 
         if (state.centerInputMode === 'all') {
           if (!opts.preserveType) typeSel.value = 'ALL';
-          if (scopedSel) scopedSel.style.display = 'none';
-          if (searchInp) searchInp.style.display = '';
+          scopedSel.style.display = 'none';
+          searchInp.style.display = '';
         } else {
           if (typeSel.value === 'ALL') typeSel.value = '상온';
           populateScopedCenterSelect(searchInp?.dataset?.selectedCode || '');
-          if (scopedSel) scopedSel.style.display = '';
-          if (searchInp) searchInp.style.display = 'none';
+          scopedSel.style.display = '';
+          searchInp.style.display = 'none';
         }
       }
 
@@ -3584,10 +2987,7 @@ function apiPushAll(payload) {
       }
 
       function getLatestWorkRecord(beforeOrExcludeDate) {
-        const all = typeof getAllRecords === 'function' ? getAllRecords() : [];
-        const candidates = all
-          .filter((r) => r && r.date && (!beforeOrExcludeDate || r.date <= beforeOrExcludeDate))
-          .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        const candidates = getAllRecords().filter((r) => r && r.date && (!beforeOrExcludeDate || r.date <= beforeOrExcludeDate)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
         return candidates[0] || null;
       }
 
@@ -3604,87 +3004,47 @@ function apiPushAll(payload) {
           searchInput.value = existing.centerName ? `${existing.centerName} (${existing.centerCode || ''})` : (existing.centerCode || '');
           searchInput.dataset.selectedCode = existing.centerCode || '';
           searchInput.dataset.selectedName = existing.centerName || '';
+          populateScopedCenterSelect(existing.centerCode || '');
           document.getElementById('workShift').value = existing.shift || '주간조';
           document.getElementById('workProcess').value = existing.process || 'IB';
           document.getElementById('workDetail').value = existing.detail || '';
-
           state.baseStartTime = existing.baseStartTime || existing.startTime || '08:00';
           state.baseEndTime = existing.baseEndTime || existing.endTime || '17:00';
-          state.isEarlyStart = Boolean(existing.isEarlyStart);
-          state.isLateStart = Boolean(existing.isLateStart);
-          state.isOvertime = Boolean(existing.isOvertime);
-          state.isEarlyLeave = Boolean(existing.isEarlyLeave);
-
-          const startEl = document.getElementById('workStartTime');
-          const endEl = document.getElementById('workEndTime');
-          startEl.value = existing.startTime || state.baseStartTime;
-          endEl.value = existing.endTime || state.baseEndTime;
-          startEl.readOnly = !(state.isEarlyStart || state.isLateStart);
-          endEl.readOnly = !(state.isOvertime || state.isEarlyLeave);
-
+          state.isEarlyStart = Boolean(existing.isEarlyStart); state.isLateStart = Boolean(existing.isLateStart);
+          state.isOvertime = Boolean(existing.isOvertime); state.isEarlyLeave = Boolean(existing.isEarlyLeave);
+          const startEl = document.getElementById('workStartTime'); const endEl = document.getElementById('workEndTime');
+          startEl.value = existing.startTime || state.baseStartTime; endEl.value = existing.endTime || state.baseEndTime;
+          startEl.readOnly = !(state.isEarlyStart || state.isLateStart); endEl.readOnly = !(state.isOvertime || state.isEarlyLeave);
           document.getElementById('workIsHoliday').checked = Boolean(existing.isHoliday);
           document.getElementById('workIncentive').value = existing.incentive || 0;
           document.getElementById('workTransport').value = existing.transport || 0;
-
-          state.grossPayManuallyEdited = Boolean(existing.grossPayManual);
-          state.netPayManuallyEdited = Boolean(existing.netPayManual);
-          document.getElementById('workGrossPay').value = existing.grossPay || 0;
-          document.getElementById('workNetPay').value = existing.netPay || 0;
+          state.grossPayManuallyEdited = Boolean(existing.grossPayManual); state.netPayManuallyEdited = Boolean(existing.netPayManual);
+          document.getElementById('workGrossPay').value = existing.grossPay || 0; document.getElementById('workNetPay').value = existing.netPay || 0;
           document.getElementById('workMemo').value = existing.memo || '';
-
-          renderQuickTimeButtons();
-          renderRecentCentersQuickButtons(dateStr);
-          calculateWorkDraft();
+          renderQuickTimeButtons(); renderRecentCentersQuickButtons(dateStr); calculateWorkDraft();
         } else {
-          state.editingRecord = null;
-          delBtn.style.display = 'none';
-          searchInput.value = '';
-          searchInput.dataset.selectedCode = '';
-          searchInput.dataset.selectedName = '';
-          document.getElementById('workDetail').value = '';
-          document.getElementById('workCenterType').value = 'ALL';
+          state.editingRecord = null; delBtn.style.display = 'none';
+          searchInput.value = ''; searchInput.dataset.selectedCode = ''; searchInput.dataset.selectedName = '';
+          document.getElementById('workDetail').value = ''; document.getElementById('workCenterType').value = 'ALL';
           setCenterInputMode('all', { preserveType: true });
           document.getElementById('workIsHoliday').checked = (KR_HOLIDAYS[Number(dateStr.split('-')[0])] || []).includes(dateStr);
-          document.getElementById('workIncentive').value = 0;
-          document.getElementById('workTransport').value = 0;
-          document.getElementById('workMemo').value = '';
+          document.getElementById('workIncentive').value = 0; document.getElementById('workTransport').value = 0; document.getElementById('workMemo').value = '';
           const latest = getLatestWorkRecord(dateStr);
           if (latest) {
-            if (latest.centerType) {
-              document.getElementById('workCenterType').value = latest.centerType === 'CLS_Camp' ? 'CLS_FC' : latest.centerType;
-            }
-            if (latest.shift) {
-              document.getElementById('workShift').value = latest.shift;
-            }
-            if (latest.process) {
-              document.getElementById('workProcess').value = latest.process;
-            }
-            if (latest.detail !== undefined) {
-              document.getElementById('workDetail').value = latest.detail || '';
-            }
-            state.baseStartTime = latest.baseStartTime || latest.startTime || '08:00';
-            state.baseEndTime = latest.baseEndTime || latest.endTime || '18:00';
-            state.isEarlyStart = Boolean(latest.isEarlyStart);
-            state.isLateStart = Boolean(latest.isLateStart);
-            state.isOvertime = Boolean(latest.isOvertime);
-            state.isEarlyLeave = Boolean(latest.isEarlyLeave);
-            state.grossPayManuallyEdited = false;
-            state.netPayManuallyEdited = false;
-
-            const startEl = document.getElementById('workStartTime');
-            const endEl = document.getElementById('workEndTime');
-            startEl.value = latest.startTime || state.baseStartTime;
-            endEl.value = latest.endTime || state.baseEndTime;
-            startEl.readOnly = !(state.isEarlyStart || state.isLateStart);
-            endEl.readOnly = !(state.isOvertime || state.isEarlyLeave);
-
-            renderQuickTimeButtons();
-            renderRecentCentersQuickButtons(dateStr);
-            calculateWorkDraft();
+            if (latest.centerType) document.getElementById('workCenterType').value = latest.centerType === 'CLS_Camp' ? 'CLS_FC' : latest.centerType;
+            if (latest.shift) document.getElementById('workShift').value = latest.shift;
+            if (latest.process) document.getElementById('workProcess').value = latest.process;
+            if (latest.detail !== undefined) document.getElementById('workDetail').value = latest.detail || '';
+            state.baseStartTime = latest.baseStartTime || latest.startTime || '08:00'; state.baseEndTime = latest.baseEndTime || latest.endTime || '18:00';
+            state.isEarlyStart = Boolean(latest.isEarlyStart); state.isLateStart = Boolean(latest.isLateStart);
+            state.isOvertime = Boolean(latest.isOvertime); state.isEarlyLeave = Boolean(latest.isEarlyLeave);
+            state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false;
+            const startEl = document.getElementById('workStartTime'); const endEl = document.getElementById('workEndTime');
+            startEl.value = latest.startTime || state.baseStartTime; endEl.value = latest.endTime || state.baseEndTime;
+            startEl.readOnly = !(state.isEarlyStart || state.isLateStart); endEl.readOnly = !(state.isOvertime || state.isEarlyLeave);
+            renderQuickTimeButtons(); renderRecentCentersQuickButtons(dateStr); calculateWorkDraft();
           } else {
-            applyDefaultTimesForSelection();
-            renderRecentCentersQuickButtons(dateStr);
-            calculateWorkDraft();
+            applyDefaultTimesForSelection(); renderRecentCentersQuickButtons(dateStr); calculateWorkDraft();
           }
         }
       }
@@ -3694,19 +3054,10 @@ function apiPushAll(payload) {
         document.getElementById('centerSearchDropdown').classList.remove('open');
       }
 
-      /* ==========================================================
-         8. NAVIGATION & EVENT BINDINGS
-         ========================================================== */
       function switchView(viewName) {
         state.view = viewName;
-        document.querySelectorAll('.view-section').forEach((sec) => {
-          sec.classList.toggle('active', sec.id === `view-${viewName}`);
-        });
-        document.querySelectorAll('[data-nav]').forEach((btn) => {
-          if (btn.classList.contains('nav-btn')) {
-            btn.classList.toggle('active', btn.dataset.nav === viewName);
-          }
-        });
+        document.querySelectorAll('.view-section').forEach((sec) => sec.classList.toggle('active', sec.id === `view-${viewName}`));
+        document.querySelectorAll('[data-nav]').forEach((btn) => { if (btn.classList.contains('nav-btn')) btn.classList.toggle('active', btn.dataset.nav === viewName); });
         if (viewName === 'main') renderCalendar();
         if (viewName === 'centers') renderCenterStats();
         if (viewName === 'annual') renderAnnualOverview();
@@ -3719,69 +3070,25 @@ function apiPushAll(payload) {
         document.getElementById('conflictMessage').textContent = message || '';
         document.getElementById('conflictModalBackdrop').classList.add('open');
       }
-
-      function closeConflictModal() {
-        document.getElementById('conflictModalBackdrop').classList.remove('open');
-      }
+      function closeConflictModal() { document.getElementById('conflictModalBackdrop').classList.remove('open'); }
 
       function bindEvents() {
-        document.querySelectorAll('[data-nav]').forEach((btn) => {
-          btn.addEventListener('click', () => switchView(btn.dataset.nav));
-        });
+        document.querySelectorAll('[data-nav]').forEach((btn) => btn.addEventListener('click', () => switchView(btn.dataset.nav)));
+        document.getElementById('btnOpenNewWork').addEventListener('click', () => openWorkModal(`${state.calYear}-${pad2(state.calMonth + 1)}-18`));
+        document.getElementById('btnPrevMonth').addEventListener('click', () => { state.calMonth -= 1; if (state.calMonth < 0) { state.calMonth = 11; state.calYear -= 1; } renderCalendar(); });
+        document.getElementById('btnNextMonth').addEventListener('click', () => { state.calMonth += 1; if (state.calMonth > 11) { state.calMonth = 0; state.calYear += 1; } renderCalendar(); });
+        document.getElementById('btnGoToday').addEventListener('click', () => { const now = new Date(); state.calYear = now.getFullYear(); state.calMonth = now.getMonth(); renderCalendar(); });
 
-        document.getElementById('btnOpenNewWork').addEventListener('click', () => {
-          const defaultDate = `${state.calYear}-${pad2(state.calMonth + 1)}-18`;
-          openWorkModal(defaultDate);
-        });
+        document.querySelectorAll('[data-center-tab]').forEach((btn) => btn.addEventListener('click', () => {
+          state.centerTab = btn.dataset.centerTab;
+          document.querySelectorAll('[data-center-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+          renderCenterStats();
+        }));
 
-        document.getElementById('btnPrevMonth').addEventListener('click', () => {
-          state.calMonth -= 1;
-          if (state.calMonth < 0) {
-            state.calMonth = 11;
-            state.calYear -= 1;
-          }
-          renderCalendar();
-        });
-        document.getElementById('btnNextMonth').addEventListener('click', () => {
-          state.calMonth += 1;
-          if (state.calMonth > 11) {
-            state.calMonth = 0;
-            state.calYear += 1;
-          }
-          renderCalendar();
-        });
-        document.getElementById('btnGoToday').addEventListener('click', () => {
-          const now = new Date();
-          state.calYear = now.getFullYear();
-          state.calMonth = now.getMonth();
-          renderCalendar();
-        });
-
-        document.querySelectorAll('[data-center-tab]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            state.centerTab = btn.dataset.centerTab;
-            document.querySelectorAll('[data-center-tab]').forEach((b) => b.classList.toggle('active', b === btn));
-            renderCenterStats();
-          });
-        });
-
-        document.getElementById('btnPrevYear').addEventListener('click', () => {
-          state.annualYear -= 1;
-          renderAnnualOverview();
-        });
-        document.getElementById('btnNextYear').addEventListener('click', () => {
-          state.annualYear += 1;
-          renderAnnualOverview();
-        });
-
-        document.getElementById('btnSetPrevYear').addEventListener('click', () => {
-          state.settingsYear -= 1;
-          renderSettingsView();
-        });
-        document.getElementById('btnSetNextYear').addEventListener('click', () => {
-          state.settingsYear += 1;
-          renderSettingsView();
-        });
+        document.getElementById('btnPrevYear').addEventListener('click', () => { state.annualYear -= 1; renderAnnualOverview(); });
+        document.getElementById('btnNextYear').addEventListener('click', () => { state.annualYear += 1; renderAnnualOverview(); });
+        document.getElementById('btnSetPrevYear').addEventListener('click', () => { state.settingsYear -= 1; renderSettingsView(); });
+        document.getElementById('btnSetNextYear').addEventListener('click', () => { state.settingsYear += 1; renderSettingsView(); });
 
         document.getElementById('btnSaveWages').addEventListener('click', () => {
           const sy = state.settingsYear;
@@ -3798,65 +3105,34 @@ function apiPushAll(payload) {
           const raw = document.getElementById('inputAnnualLeaveDay').value;
           const dayVal = raw ? Math.min(31, Math.max(1, Number(raw))) : 0;
           state.settings.annualLeaveDay = dayVal;
-          saveSettings();
-          renderCalendar();
+          saveSettings(); renderCalendar();
           showToast(dayVal ? `매월 ${dayVal}일이 만근연차수당 기준일로 저장되었습니다.` : '만근연차수당 기준일이 해제되었습니다.', 'success');
         });
 
-        document.querySelectorAll('[data-display-mode]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            state.settings.centerDisplayMode = btn.dataset.displayMode;
-            saveSettings();
-            renderSettingsView();
-            renderCalendar();
-            showToast('캘린더 센터 표시 방식이 변경되었습니다.', 'success');
-          });
-        });
+        document.querySelectorAll('[data-display-mode]').forEach((btn) => btn.addEventListener('click', () => {
+          state.settings.centerDisplayMode = btn.dataset.displayMode;
+          saveSettings(); renderSettingsView(); renderCalendar();
+          showToast('캘린더 센터 표시 방식이 변경되었습니다.', 'success');
+        }));
 
         const btnCopyGas = document.getElementById('btnCopyGasCode');
         if (btnCopyGas) {
           btnCopyGas.addEventListener('click', async () => {
-            const codeEl = document.getElementById('gasScriptCodeBlock');
-            const text = codeEl ? codeEl.textContent : '';
-            try {
-              await navigator.clipboard.writeText(text);
-              showToast('Apps Script 코드가 복사되었습니다.', 'success');
-            } catch (err) {
-              showToast('클립보드 복사에 실패했습니다. 코드를 직접 선택해 복사하세요.', 'error');
-            }
+            try { await navigator.clipboard.writeText(document.getElementById('gasScriptCodeBlock')?.textContent || ''); showToast('Apps Script 코드가 복사되었습니다.', 'success'); }
+            catch (err) { showToast('클립보드 복사에 실패했습니다.', 'error'); }
           });
         }
+
         document.getElementById('btnCloseWorkModal').addEventListener('click', closeWorkModal);
         document.getElementById('btnCancelWork').addEventListener('click', closeWorkModal);
+        document.getElementById('workDate').addEventListener('change', (e) => { if (e.target.value) loadDateIntoWorkForm(e.target.value); });
+        document.getElementById('btnWorkDatePrev').addEventListener('click', () => { const cur = parseDateStr(document.getElementById('workDate').value); cur.setDate(cur.getDate() - 1); const nextStr = toDateStr(cur); document.getElementById('workDate').value = nextStr; loadDateIntoWorkForm(nextStr); });
+        document.getElementById('btnWorkDateNext').addEventListener('click', () => { const cur = parseDateStr(document.getElementById('workDate').value); cur.setDate(cur.getDate() + 1); const nextStr = toDateStr(cur); document.getElementById('workDate').value = nextStr; loadDateIntoWorkForm(nextStr); });
 
-        document.getElementById('workDate').addEventListener('change', (e) => {
-          if (e.target.value) loadDateIntoWorkForm(e.target.value);
-        });
-        document.getElementById('btnWorkDatePrev').addEventListener('click', () => {
-          const cur = parseDateStr(document.getElementById('workDate').value);
-          cur.setDate(cur.getDate() - 1);
-          const nextStr = toDateStr(cur);
-          document.getElementById('workDate').value = nextStr;
-          loadDateIntoWorkForm(nextStr);
-        });
-        document.getElementById('btnWorkDateNext').addEventListener('click', () => {
-          const cur = parseDateStr(document.getElementById('workDate').value);
-          cur.setDate(cur.getDate() + 1);
-          const nextStr = toDateStr(cur);
-          document.getElementById('workDate').value = nextStr;
-          loadDateIntoWorkForm(nextStr);
-        });
+        document.getElementById('btnCenterUiAll').addEventListener('click', () => { setCenterInputMode('all'); applyDefaultTimesForSelection(); calculateWorkDraft(); });
+        document.getElementById('btnCenterUiScoped').addEventListener('click', () => { setCenterInputMode('scoped'); applyDefaultTimesForSelection(); calculateWorkDraft(); });
 
-        document.getElementById('btnCenterUiAll').addEventListener('click', () => {
-          setCenterInputMode('all');
-          applyDefaultTimesForSelection();
-          calculateWorkDraft();
-        });
-        document.getElementById('btnCenterUiScoped').addEventListener('click', () => {
-          setCenterInputMode('scoped');
-          applyDefaultTimesForSelection();
-          calculateWorkDraft();
-        });
+        const searchInput = document.getElementById('workCenterSearch');
         document.getElementById('workCenterScopedSelect').addEventListener('change', (e) => {
           const code = e.target.value;
           const picked = state.centers.find((c) => c.code === code);
@@ -3867,206 +3143,109 @@ function apiPushAll(payload) {
             searchInput.dataset.selectedName = picked.name;
             applyArcProcessIfNeeded(picked);
           } else {
-            searchInput.value = '';
-            searchInput.dataset.selectedCode = '';
-            searchInput.dataset.selectedName = '';
+            searchInput.value = ''; searchInput.dataset.selectedCode = ''; searchInput.dataset.selectedName = '';
           }
           renderRecentCentersQuickButtons(document.getElementById('workDate').value);
-          applyDefaultTimesForSelection();
-          calculateWorkDraft();
+          applyDefaultTimesForSelection(); calculateWorkDraft();
         });
 
         ['workCenterType', 'workShift', 'workProcess'].forEach((id) => {
           document.getElementById(id).addEventListener('change', () => {
             if (id === 'workCenterType') {
               const typeVal = document.getElementById('workCenterType').value;
-              const selCode = searchInput.dataset.selectedCode;
-              const selCenter = state.centers.find((c) => c.code === selCode);
-              if (typeVal === '상온반품') {
-                document.getElementById('workProcess').value = 'AR';
-              }
+              const selCenter = state.centers.find((c) => c.code === searchInput.dataset.selectedCode);
+              if (typeVal === '상온반품') document.getElementById('workProcess').value = 'AR';
               if (typeVal !== 'ALL' && selCenter && inferCenterType(selCenter) !== typeVal) {
-                searchInput.value = '';
-                searchInput.dataset.selectedCode = '';
-                searchInput.dataset.selectedName = '';
+                searchInput.value = ''; searchInput.dataset.selectedCode = ''; searchInput.dataset.selectedName = '';
               }
-              if (state.centerInputMode === 'scoped') {
-                populateScopedCenterSelect(searchInput.dataset.selectedCode || '');
-              }
+              if (state.centerInputMode === 'scoped') populateScopedCenterSelect(searchInput.dataset.selectedCode || '');
             }
-            applyDefaultTimesForSelection();
-            calculateWorkDraft();
+            applyDefaultTimesForSelection(); calculateWorkDraft();
           });
         });
 
-        const searchInput = document.getElementById('workCenterSearch');
-        searchInput.addEventListener('focus', () => renderCenterDropdown(searchInput.value));
         function findMatchingCenter(rawQuery) {
           const q = String(rawQuery || '').trim().toLowerCase();
           if (!q) return null;
-          // 1) Exact code or name match
-          let found = state.centers.find((c) =>
-            (c.code && c.code.toLowerCase() === q) || (c.name && c.name.toLowerCase() === q)
-          );
+          let found = state.centers.find((c) => (c.code && c.code.toLowerCase() === q) || (c.name && c.name.toLowerCase() === q));
           if (found) return found;
-          // 2) Match inside "이름 (코드)" pattern
           const parenMatch = q.match(/\(([^)]+)\)/);
           if (parenMatch) {
             const inside = parenMatch[1].trim().toLowerCase();
             found = state.centers.find((c) => c.code && c.code.toLowerCase() === inside);
             if (found) return found;
           }
-          // 3) Token / prefix match on code
-          const compact = q.replace(/\s+/g, '');
-          found = state.centers.find((c) => c.code && c.code.toLowerCase() === compact);
-          return found || null;
+          return state.centers.find((c) => c.code && c.code.toLowerCase() === q.replace(/\s+/g, '')) || null;
         }
 
+        searchInput.addEventListener('focus', () => renderCenterDropdown(searchInput.value));
         searchInput.addEventListener('input', () => {
-          delete searchInput.dataset.selectedCode;
-          delete searchInput.dataset.selectedName;
+          delete searchInput.dataset.selectedCode; delete searchInput.dataset.selectedName;
           const matched = findMatchingCenter(searchInput.value);
           if (matched) {
             const typeSelect = document.getElementById('workCenterType');
             const targetType = inferCenterType(matched);
-            if (typeSelect.value !== targetType) {
-              typeSelect.value = targetType;
-            }
-            searchInput.dataset.selectedCode = matched.code;
-            searchInput.dataset.selectedName = matched.name;
+            if (typeSelect.value !== targetType) typeSelect.value = targetType;
+            searchInput.dataset.selectedCode = matched.code; searchInput.dataset.selectedName = matched.name;
             applyArcProcessIfNeeded(matched);
             renderRecentCentersQuickButtons(document.getElementById('workDate').value);
           }
-          renderCenterDropdown(searchInput.value);
-          applyDefaultTimesForSelection();
-          calculateWorkDraft();
+          renderCenterDropdown(searchInput.value); applyDefaultTimesForSelection(); calculateWorkDraft();
         });
         document.addEventListener('click', (e) => {
-          if (!e.target.closest('#workCenterSearch') && !e.target.closest('#centerSearchDropdown')) {
-            document.getElementById('centerSearchDropdown').classList.remove('open');
-          }
+          if (!e.target.closest('#workCenterSearch') && !e.target.closest('#centerSearchDropdown')) document.getElementById('centerSearchDropdown').classList.remove('open');
         });
 
         document.getElementById('workStartTime').addEventListener('click', () => {
           const startEl = document.getElementById('workStartTime');
           if (!startEl.readOnly) return;
-          openConfirm('조출 / 지각 확인', '조출 혹은 지각이십니까?', (yes) => {
-            if (yes) {
-              startEl.readOnly = false;
-              startEl.focus();
-              calculateWorkDraft();
-            }
-          });
+          openConfirm('조출 / 지각 확인', '조출 혹은 지각이십니까?', (yes) => { if (yes) { startEl.readOnly = false; startEl.focus(); calculateWorkDraft(); } });
         });
-        document.getElementById('workStartTime').addEventListener('change', () => {
-          state.grossPayManuallyEdited = false;
-          state.netPayManuallyEdited = false;
-          calculateWorkDraft();
-        });
+        document.getElementById('workStartTime').addEventListener('change', () => { state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false; calculateWorkDraft(); });
 
         document.getElementById('workEndTime').addEventListener('click', () => {
           const endEl = document.getElementById('workEndTime');
           if (!endEl.readOnly) return;
-          openConfirm('연장 / 조퇴 확인', '연장 혹은 조퇴이십니까?', (yes) => {
-            if (yes) {
-              endEl.readOnly = false;
-              endEl.focus();
-              calculateWorkDraft();
-            }
-          });
+          openConfirm('연장 / 조퇴 확인', '연장 혹은 조퇴이십니까?', (yes) => { if (yes) { endEl.readOnly = false; endEl.focus(); calculateWorkDraft(); } });
         });
-        document.getElementById('workEndTime').addEventListener('change', () => {
-          state.grossPayManuallyEdited = false;
-          state.netPayManuallyEdited = false;
-          calculateWorkDraft();
-        });
+        document.getElementById('workEndTime').addEventListener('change', () => { state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false; calculateWorkDraft(); });
 
         ['workIsHoliday', 'workIncentive', 'workTransport'].forEach((id) => {
-          document.getElementById(id).addEventListener('change', () => {
-            state.grossPayManuallyEdited = false;
-            state.netPayManuallyEdited = false;
-            calculateWorkDraft();
-          });
-          document.getElementById(id).addEventListener('input', () => {
-            state.grossPayManuallyEdited = false;
-            state.netPayManuallyEdited = false;
-            calculateWorkDraft();
-          });
+          const fn = () => { state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false; calculateWorkDraft(); };
+          document.getElementById(id).addEventListener('change', fn);
+          document.getElementById(id).addEventListener('input', fn);
         });
-
-        document.getElementById('workGrossPay').addEventListener('input', () => {
-          state.grossPayManuallyEdited = true;
-          state.netPayManuallyEdited = false;
-          calculateWorkDraft();
-        });
-
-        document.getElementById('workNetPay').addEventListener('input', () => {
-          state.netPayManuallyEdited = true;
-        });
+        document.getElementById('workGrossPay').addEventListener('input', () => { state.grossPayManuallyEdited = true; state.netPayManuallyEdited = false; calculateWorkDraft(); });
+        document.getElementById('workNetPay').addEventListener('input', () => { state.netPayManuallyEdited = true; });
 
         document.getElementById('btnSaveWork').addEventListener('click', () => {
           const dateStr = document.getElementById('workDate').value;
-          if (!dateStr) {
-            showToast('근무일을 선택하세요.', 'error');
-            return;
-          }
-          const centerType = document.getElementById('workCenterType').value;
-          const corp = (centerType === '캠프' || centerType.startsWith('CLS')) ? 'CLS' : 'CFS';
+          if (!dateStr) { showToast('근무일을 선택하세요.', 'error'); return; }
+          const rawCenterType = document.getElementById('workCenterType').value;
           const rawSearch = searchInput.value.trim();
           const selectedCode = searchInput.dataset.selectedCode || rawSearch.toUpperCase();
           const selectedName = searchInput.dataset.selectedName || rawSearch.replace(/\s*\([^)]*\)\s*$/, '');
+          if (!selectedCode && !selectedName) { showToast('근무센터를 입력하거나 선택하세요.', 'error'); return; }
 
-          if (!selectedCode && !selectedName) {
-            showToast('근무센터를 입력하거나 선택하세요.', 'error');
-            return;
-          }
+          const matchedCenterObj = state.centers.find((c) => (c.code && c.code.toUpperCase() === selectedCode.toUpperCase()) || (c.name && c.name === selectedName));
+          const centerType = rawCenterType === 'ALL' ? (matchedCenterObj ? inferCenterType(matchedCenterObj) : '상온') : rawCenterType;
+          const corp = (matchedCenterObj && matchedCenterObj.corp) ? matchedCenterObj.corp : ((centerType === '캠프' || centerType.startsWith('CLS')) ? 'CLS' : 'CFS');
 
-          const exists = state.centers.some(
-            (c) => (c.code && c.code.toUpperCase() === selectedCode.toUpperCase())
-              || (c.name && c.name === selectedName)
-          );
-          if (!exists) {
-            state.centers.push({
-              corp,
-              region: '기타',
-              name: selectedName || selectedCode,
-              code: selectedCode || selectedName,
-              temp: centerType.includes('신선') ? '신선' : '상온'
-            });
+          if (!matchedCenterObj) {
+            state.centers.push({ corp, region: '기타', name: selectedName || selectedCode, code: selectedCode || selectedName, temp: centerType.includes('신선') ? '신선' : '상온' });
             saveCenters();
           }
 
           const calc = calculateWorkDraft();
           const record = {
-            date: dateStr,
-            corp,
-            centerType,
-            centerCode: selectedCode || selectedName,
-            centerName: selectedName || selectedCode,
-            shift: document.getElementById('workShift').value,
-            process: document.getElementById('workProcess').value,
-            detail: document.getElementById('workDetail').value.trim(),
-            baseStartTime: state.baseStartTime,
-            baseEndTime: state.baseEndTime,
-            startTime: document.getElementById('workStartTime').value,
-            endTime: document.getElementById('workEndTime').value,
-            isEarlyStart: state.isEarlyStart,
-            isLateStart: state.isLateStart,
-            isOvertime: state.isOvertime,
-            isEarlyLeave: state.isEarlyLeave,
-            isHoliday: document.getElementById('workIsHoliday').checked,
-            baseHours: calc.baseHours,
-            actualHours: calc.actualHours,
-            incentive: Math.max(0, Number(document.getElementById('workIncentive').value) || 0),
-            transport: Math.max(0, Number(document.getElementById('workTransport').value) || 0),
-            basePay: calc.basePay,
-            extraPay: calc.extraPay,
-            deductionPay: calc.deductionPay,
-            weeklyHolidayAllowance: calc.weeklyHolidayAllowance,
-            grossPay: calc.grossPay,
-            netPay: calc.netPay,
-            grossPayManual: state.grossPayManuallyEdited,
-            netPayManual: state.netPayManuallyEdited,
+            date: dateStr, corp, centerType, centerCode: selectedCode || selectedName, centerName: selectedName || selectedCode,
+            shift: document.getElementById('workShift').value, process: document.getElementById('workProcess').value, detail: document.getElementById('workDetail').value.trim(),
+            baseStartTime: state.baseStartTime, baseEndTime: state.baseEndTime, startTime: document.getElementById('workStartTime').value, endTime: document.getElementById('workEndTime').value,
+            isEarlyStart: state.isEarlyStart, isLateStart: state.isLateStart, isOvertime: state.isOvertime, isEarlyLeave: state.isEarlyLeave,
+            isHoliday: document.getElementById('workIsHoliday').checked, baseHours: calc.baseHours, actualHours: calc.actualHours,
+            incentive: Math.max(0, Number(document.getElementById('workIncentive').value) || 0), transport: Math.max(0, Number(document.getElementById('workTransport').value) || 0),
+            basePay: calc.basePay, extraPay: calc.extraPay, deductionPay: calc.deductionPay, weeklyHolidayAllowance: calc.weeklyHolidayAllowance,
+            grossPay: calc.grossPay, netPay: calc.netPay, grossPayManual: state.grossPayManuallyEdited, netPayManual: state.netPayManuallyEdited,
             wageStatus: (state.grossPayManuallyEdited && Number(calc.grossPay) > 0) ? 'OK' : calc.wageStatus,
             memo: document.getElementById('workMemo').value.trim()
           };
@@ -4084,13 +3263,7 @@ function apiPushAll(payload) {
           const dateStr = document.getElementById('workDate').value;
           if (!dateStr) return;
           openConfirm('기록 삭제', `${dateStr} 근무 기록을 삭제하시겠습니까?`, (yes) => {
-            if (yes) {
-              deleteRecordByDate(dateStr);
-              recalculateWeeklyHolidayAcrossMonths(getYYMM(dateStr));
-              closeWorkModal();
-              renderCalendar();
-              showToast('근무 기록이 삭제되었습니다.', 'success');
-            }
+            if (yes) { deleteRecordByDate(dateStr); recalculateWeeklyHolidayAcrossMonths(getYYMM(dateStr)); closeWorkModal(); renderCalendar(); showToast('근무 기록이 삭제되었습니다.', 'success'); }
           });
         });
 
@@ -4098,96 +3271,52 @@ function apiPushAll(payload) {
           const sel = document.getElementById('ceExistingSelect');
           const delBtn = document.getElementById('btnDeleteCenter');
           const sorted = [...state.centers].sort((a, b) => (a.code || '').localeCompare(b.code || '', 'en'));
-          sel.innerHTML = '<option value="">-- 새 센터 추가 --</option>' + sorted.map((c) =>
-            `<option value="${escapeHtml(c.code)}">${escapeHtml(c.code)} · ${escapeHtml(c.name)} (${escapeHtml(c.corp)})</option>`
-          ).join('');
+          sel.innerHTML = '<option value="">-- 새 센터 추가 --</option>' + sorted.map((c) => `<option value="${escapeHtml(c.code)}">${escapeHtml(c.code)} · ${escapeHtml(c.name)} (${escapeHtml(c.corp)})</option>`).join('');
           const matched = sorted.find((c) => c.code === selectedCode);
           if (matched) {
-            sel.value = matched.code;
-            document.getElementById('ceCorp').value = matched.corp || 'CFS';
-            document.getElementById('ceRegion').value = matched.region || '경기';
-            document.getElementById('ceName').value = matched.name || '';
-            document.getElementById('ceCode').value = matched.code || '';
-            document.getElementById('ceTemp').value = matched.temp || '상온';
+            sel.value = matched.code; document.getElementById('ceCorp').value = matched.corp || 'CFS'; document.getElementById('ceRegion').value = matched.region || '경기';
+            document.getElementById('ceName').value = matched.name || ''; document.getElementById('ceCode').value = matched.code || ''; document.getElementById('ceTemp').value = matched.temp || '상온';
             delBtn.style.display = 'inline-flex';
-          } else {
-            sel.value = '';
-            delBtn.style.display = 'none';
-          }
+          } else { sel.value = ''; delBtn.style.display = 'none'; }
         }
 
-        document.getElementById('ceExistingSelect').addEventListener('change', (e) => {
-          const code = e.target.value;
-          if (!code) {
-            document.getElementById('btnDeleteCenter').style.display = 'none';
-            return;
-          }
-          populateCenterSelect(code);
-        });
-
+        document.getElementById('ceExistingSelect').addEventListener('change', (e) => { if (!e.target.value) document.getElementById('btnDeleteCenter').style.display = 'none'; else populateCenterSelect(e.target.value); });
         document.getElementById('btnOpenCenterModal').addEventListener('click', () => {
           const typeVal = document.getElementById('workCenterType').value;
           const curCode = (searchInput.dataset.selectedCode || '').toUpperCase();
           document.getElementById('ceCorp').value = typeVal.startsWith('CLS') ? 'CLS' : 'CFS';
-          document.getElementById('ceRegion').value = '경기';
-          document.getElementById('ceName').value = searchInput.dataset.selectedName || '';
-          document.getElementById('ceCode').value = curCode;
-          document.getElementById('ceTemp').value = ALLOWED_CENTER_TYPES.includes(typeVal) ? typeVal : '상온';
-          populateCenterSelect(curCode);
-          document.getElementById('centerModalBackdrop').classList.add('open');
+          document.getElementById('ceRegion').value = '경기'; document.getElementById('ceName').value = searchInput.dataset.selectedName || '';
+          document.getElementById('ceCode').value = curCode; document.getElementById('ceTemp').value = ALLOWED_CENTER_TYPES.includes(typeVal) ? typeVal : '상온';
+          populateCenterSelect(curCode); document.getElementById('centerModalBackdrop').classList.add('open');
         });
-
         document.getElementById('btnDeleteCenter').addEventListener('click', () => {
           const code = (document.getElementById('ceExistingSelect').value || document.getElementById('ceCode').value || '').trim().toUpperCase();
           if (!code) return;
           const target = state.centers.find((c) => c.code === code);
           const label = target ? `${target.name} (${target.code})` : code;
           const usedCount = getAllRecords().filter((r) => (r.centerCode || '').toUpperCase() === code).length;
-          const msg = usedCount > 0
-            ? `${label} 센터를 목록에서 삭제하시겠습니까?\n(기존 근무 기록 ${usedCount}건은 유지됩니다.)`
-            : `${label} 센터를 목록에서 삭제하시겠습니까?`;
-          openConfirm('센터 삭제', msg, (yes) => {
+          openConfirm('센터 삭제', usedCount > 0 ? `${label} 센터를 목록에서 삭제하시겠습니까?\n(기존 근무 기록 ${usedCount}건은 유지됩니다.)` : `${label} 센터를 목록에서 삭제하시겠습니까?`, (yes) => {
             if (!yes) return;
-            state.centers = state.centers.filter((c) => (c.code || '').toUpperCase() !== code);
-            saveCenters();
-            if ((searchInput.dataset.selectedCode || '').toUpperCase() === code) {
-              searchInput.value = '';
-              delete searchInput.dataset.selectedCode;
-              delete searchInput.dataset.selectedName;
-            }
-            document.getElementById('centerModalBackdrop').classList.remove('open');
-            renderRecentCentersQuickButtons(document.getElementById('workDate').value);
+            state.centers = state.centers.filter((c) => (c.code || '').toUpperCase() !== code); saveCenters();
+            if ((searchInput.dataset.selectedCode || '').toUpperCase() === code) { searchInput.value = ''; delete searchInput.dataset.selectedCode; delete searchInput.dataset.selectedName; }
+            document.getElementById('centerModalBackdrop').classList.remove('open'); renderRecentCentersQuickButtons(document.getElementById('workDate').value);
             showToast(`${label} 센터가 삭제되었습니다.`, 'success');
           });
         });
-        document.getElementById('btnCloseCenterModal').addEventListener('click', () => {
-          document.getElementById('centerModalBackdrop').classList.remove('open');
-        });
-        document.getElementById('btnCancelCenterModal').addEventListener('click', () => {
-          document.getElementById('centerModalBackdrop').classList.remove('open');
-        });
+        document.getElementById('btnCloseCenterModal').addEventListener('click', () => document.getElementById('centerModalBackdrop').classList.remove('open'));
+        document.getElementById('btnCancelCenterModal').addEventListener('click', () => document.getElementById('centerModalBackdrop').classList.remove('open'));
         document.getElementById('btnSaveCenter').addEventListener('click', () => {
-          const corp = document.getElementById('ceCorp').value;
-          const region = document.getElementById('ceRegion').value.trim() || '기타';
-          const name = document.getElementById('ceName').value.trim();
-          const code = document.getElementById('ceCode').value.trim().toUpperCase();
-          const temp = document.getElementById('ceTemp').value;
-          if (!name && !code) {
-            showToast('센터명 또는 센터코드를 입력하세요.', 'error');
-            return;
-          }
-          const finalCode = code || name;
-          const finalName = name || code;
+          const corp = document.getElementById('ceCorp').value, region = document.getElementById('ceRegion').value.trim() || '기타';
+          const name = document.getElementById('ceName').value.trim(), code = document.getElementById('ceCode').value.trim().toUpperCase(), temp = document.getElementById('ceTemp').value;
+          if (!name && !code) { showToast('센터명 또는 센터코드를 입력하세요.', 'error'); return; }
+          const finalCode = code || name, finalName = name || code;
           const idx = state.centers.findIndex((c) => c.code === finalCode);
           const item = { corp, region, name: finalName, code: finalCode, temp };
-          if (idx >= 0) state.centers[idx] = item;
-          else state.centers.push(item);
+          if (idx >= 0) state.centers[idx] = item; else state.centers.push(item);
           saveCenters();
-
           const mode = state.settings.centerDisplayMode || 'ko';
           searchInput.value = mode === 'en' ? finalCode : `${finalName} (${finalCode})`;
-          searchInput.dataset.selectedCode = finalCode;
-          searchInput.dataset.selectedName = finalName;
+          searchInput.dataset.selectedCode = finalCode; searchInput.dataset.selectedName = finalName;
           document.getElementById('centerModalBackdrop').classList.remove('open');
           showToast('센터 정보가 저장되었습니다.', 'success');
         });
@@ -4196,249 +3325,118 @@ function apiPushAll(payload) {
         document.getElementById('btnConfirmYes').addEventListener('click', () => closeConfirm(true));
 
         document.getElementById('btnBackupDownload').addEventListener('click', () => {
-          const payload = {
-            exportedAt: new Date().toISOString(),
-            centers: state.centers,
-            settings: state.settings,
-            wagesYearly: state.wagesYearly,
-            recordsByMonth: {}
-          };
+          const payload = { exportedAt: new Date().toISOString(), centers: state.centers, settings: state.settings, wagesYearly: state.wagesYearly, recordsByMonth: {} };
           for (let i = 0; i < localStorage.length; i++) {
             const k = localStorage.key(i);
-            if (k && k.startsWith(RECORD_PREFIX)) {
-              try {
-                payload.recordsByMonth[k.replace(RECORD_PREFIX, '')] = JSON.parse(localStorage.getItem(k));
-              } catch (err) {
-                // 무시
-              }
-            }
+            if (k && k.startsWith(RECORD_PREFIX)) { try { payload.recordsByMonth[k.replace(RECORD_PREFIX, '')] = JSON.parse(localStorage.getItem(k)); } catch (err) {} }
           }
           const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `couwork_backup_${toDateStr(new Date())}.json`;
-          a.click();
-          URL.revokeObjectURL(url);
+          const url = URL.createObjectURL(blob); const a = document.createElement('a');
+          a.href = url; a.download = `couwork_backup_${toDateStr(new Date())}.json`; a.click(); URL.revokeObjectURL(url);
           showToast('백업 파일이 저장되었습니다.', 'success');
         });
 
-        document.getElementById('btnBackupUploadTrigger').addEventListener('click', () => {
-          document.getElementById('inputBackupFile').click();
-        });
+        document.getElementById('btnBackupUploadTrigger').addEventListener('click', () => document.getElementById('inputBackupFile').click());
         document.getElementById('inputBackupFile').addEventListener('change', (e) => {
-          const file = e.target.files && e.target.files[0];
-          if (!file) return;
+          const file = e.target.files && e.target.files[0]; if (!file) return;
           const reader = new FileReader();
           reader.onload = () => {
             try {
               const data = JSON.parse(String(reader.result || ''));
               if (!data || typeof data !== 'object') throw new Error('잘못된 백업 형식');
-              if (Array.isArray(data.centers)) {
-                state.centers = data.centers;
-                saveCenters();
-              }
-              if (data.settings && typeof data.settings === 'object') {
-                state.settings = { ...state.settings, ...data.settings };
-                saveSettings();
-              }
-              if (data.wagesYearly && typeof data.wagesYearly === 'object') {
-                state.wagesYearly = data.wagesYearly;
-                saveWages();
-              }
+              if (Array.isArray(data.centers)) { state.centers = data.centers; saveCenters(); }
+              if (data.settings && typeof data.settings === 'object') { state.settings = { ...state.settings, ...data.settings }; saveSettings(); }
+              if (data.wagesYearly && typeof data.wagesYearly === 'object') { state.wagesYearly = data.wagesYearly; saveWages(); }
               if (data.recordsByMonth && typeof data.recordsByMonth === 'object') {
-                Object.entries(data.recordsByMonth).forEach(([yymm, arr]) => {
-                  if (Array.isArray(arr)) saveRecordsByYYMM(yymm, arr);
-                });
+                Object.entries(data.recordsByMonth).forEach(([yymm, arr]) => { if (Array.isArray(arr)) saveRecordsByYYMM(yymm, arr); });
               }
-              renderGoogleBadge();
-              renderCalendar();
-              renderSettingsView();
+              renderGoogleBadge(); renderCalendar(); renderSettingsView();
               showToast('백업 데이터를 불러왔습니다.', 'success');
-            } catch (err) {
-              showToast('백업 파일 오류: ' + err.message, 'error');
-            }
+            } catch (err) { showToast('백업 파일 오류: ' + err.message, 'error'); }
           };
-          reader.readAsText(file);
-          e.target.value = '';
+          reader.readAsText(file); e.target.value = '';
         });
 
         document.getElementById('btnExportSheet').addEventListener('click', async () => {
-          const url = document.getElementById('inputSheetUrl').value.trim();
-          state.settings.sheetUrl = url;
-          saveSettings();
+          const url = document.getElementById('inputSheetUrl').value.trim(); state.settings.sheetUrl = url; saveSettings();
           const res = await GasBridge.exportToSheet(url);
-          if (res.ok) {
-            renderSettingsView();
-            showToast(`시트 내보내기 완료 (v${res.meta.dataVersion})`, 'success');
-          } else if (res.code === 'CONFLICT') {
-            renderSettingsView();
-            openConflictModal(res.meta.dataVersion, res.serverVersion || 2, res.error);
-          } else {
-            renderSettingsView();
-            showToast(res.error || '시트 내보내기에 실패했습니다.', 'error');
-          }
+          renderSettingsView();
+          if (res.ok) showToast(`시트 내보내기 완료 (v${res.meta.dataVersion})`, 'success');
+          else if (res.code === 'CONFLICT') openConflictModal(res.meta.dataVersion, res.serverVersion || 2, res.error);
+          else showToast(res.error || '시트 내보내기에 실패했습니다.', 'error');
         });
 
         document.getElementById('btnImportSheet').addEventListener('click', async () => {
-          const url = document.getElementById('inputSheetUrl').value.trim();
-          state.settings.sheetUrl = url;
-          saveSettings();
+          const url = document.getElementById('inputSheetUrl').value.trim(); state.settings.sheetUrl = url; saveSettings();
           const res = await GasBridge.importFromSheet(url);
-          if (res.ok) {
-            loadAllStorage();
-            renderGoogleBadge();
-            renderCalendar();
-            renderSettingsView();
-            showToast(`시트 불러오기 완료 (v${res.meta.dataVersion})`, 'success');
-          } else {
-            renderSettingsView();
-            showToast(res.error || '시트 불러오기에 실패했습니다.', 'error');
-          }
+          if (res.ok) { loadAllStorage(); renderGoogleBadge(); renderCalendar(); renderSettingsView(); showToast(`시트 불러오기 완료 (v${res.meta.dataVersion})`, 'success'); }
+          else { renderSettingsView(); showToast(res.error || '시트 불러오기에 실패했습니다.', 'error'); }
         });
 
         document.getElementById('btnTestConflict').addEventListener('click', async () => {
           const url = document.getElementById('inputSheetUrl').value.trim() || 'https://script.google.com/macros/s/demo/exec';
-          document.getElementById('inputSheetUrl').value = url;
-          state.settings.sheetUrl = url;
-          saveSettings();
+          document.getElementById('inputSheetUrl').value = url; state.settings.sheetUrl = url; saveSettings();
           const res = await GasBridge.exportToSheet(url, { simulateConflict: true });
           renderSettingsView();
-          if (res.code === 'CONFLICT') {
-            openConflictModal(res.meta.dataVersion, res.serverVersion || 2, res.error);
-          } else {
-            showToast(res.error || '충돌 테스트가 완료되었습니다.', 'error');
-          }
+          if (res.code === 'CONFLICT') openConflictModal(res.meta.dataVersion, res.serverVersion || 2, res.error);
+          else showToast(res.error || '충돌 테스트가 완료되었습니다.', 'error');
         });
 
         document.getElementById('btnCloseConflictModal').addEventListener('click', closeConflictModal);
         document.getElementById('btnConflictCancel').addEventListener('click', closeConflictModal);
         document.getElementById('btnConflictPull').addEventListener('click', async () => {
           closeConflictModal();
-          const url = document.getElementById('inputSheetUrl').value.trim();
-          const res = await GasBridge.importFromSheet(url);
-          if (res.ok) {
-            loadAllStorage();
-            renderGoogleBadge();
-            renderCalendar();
-            renderSettingsView();
-            showToast('최신 시트 데이터를 불러왔습니다.', 'success');
-          } else {
-            renderSettingsView();
-            showToast(res.error || '불러오기 실패', 'error');
-          }
+          const res = await GasBridge.importFromSheet(document.getElementById('inputSheetUrl').value.trim());
+          if (res.ok) { loadAllStorage(); renderGoogleBadge(); renderCalendar(); renderSettingsView(); showToast('최신 시트 데이터를 불러왔습니다.', 'success'); }
+          else { renderSettingsView(); showToast(res.error || '불러오기 실패', 'error'); }
         });
         document.getElementById('btnConflictForce').addEventListener('click', async () => {
           closeConflictModal();
-          const url = document.getElementById('inputSheetUrl').value.trim();
-          const res = await GasBridge.exportToSheet(url, { forceOverwrite: true });
-          if (res.ok) {
-            renderSettingsView();
-            showToast(`로컬 데이터로 강제 덮어쓰기 완료 (v${res.meta.dataVersion})`, 'success');
-          } else {
-            renderSettingsView();
-            showToast(res.error || '덮어쓰기 실패', 'error');
-          }
+          const res = await GasBridge.exportToSheet(document.getElementById('inputSheetUrl').value.trim(), { forceOverwrite: true });
+          renderSettingsView();
+          if (res.ok) showToast(`로컬 데이터로 강제 덮어쓰기 완료 (v${res.meta.dataVersion})`, 'success');
+          else showToast(res.error || '덮어쓰기 실패', 'error');
         });
 
-        // Google Account Modal
         const closeGoogle = () => document.getElementById('googleModalBackdrop').classList.remove('open');
         document.getElementById('btnCloseGoogleModal').addEventListener('click', closeGoogle);
         document.getElementById('btnGoogleLogin').addEventListener('click', () => {
           const body = document.getElementById('googleModalBody');
           const syncMeta = GasBridge.getSyncMeta();
           const isGas = GasBridge.isGasWebApp();
-          const activeUser = state.settings.googleUser || (syncMeta.email ? {
-            name: syncMeta.email.split('@')[0] || 'GAS 사용자',
-            email: syncMeta.email
-          } : null);
-
+          const activeUser = state.settings.googleUser || (syncMeta.email ? { name: syncMeta.email.split('@')[0] || 'GAS 사용자', email: syncMeta.email } : null);
           if (isGas || activeUser) {
             const displayEmail = (activeUser && activeUser.email) || syncMeta.email || 'GAS 계정 확인 중';
             const displayName = (activeUser && activeUser.name) || (displayEmail.split('@')[0] || 'GAS 사용자');
-            body.innerHTML = `
-              <div style="text-align:left; padding:4px 0; display:grid; gap:8px;">
-                <div><strong>연결 상태:</strong> ${isGas ? 'GAS 웹 앱 세션 연결됨' : '로컬 계정 연결됨'}</div>
-                <div><strong>사용자:</strong> ${escapeHtml(displayName)}</div>
-                <div><strong>계정 이메일:</strong> ${escapeHtml(displayEmail)}</div>
-                <div><strong>스프레드시트 ID:</strong> <code>${escapeHtml(syncMeta.sheetId || '-')}</code></div>
-                <div><strong>스프레드시트:</strong> ${syncMeta.sheetUrl ? `<a href="${escapeHtml(syncMeta.sheetUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary); text-decoration:underline;">개인 시트 열기</a>` : '미생성'}</div>
-                <div><strong>데이터 버전:</strong> v${escapeHtml(syncMeta.dataVersion || 1)}</div>
-                <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
-                  <button type="button" class="btn btn-primary" id="btnRefreshGasSession" style="flex:1;">계정·시트 동기화</button>
-                  <button type="button" class="btn btn-outline" id="btnGoogleLogout">연결 해제</button>
-                </div>
-              </div>
-            `;
+            body.innerHTML = `<div style="text-align:left; padding:4px 0; display:grid; gap:8px;"><div><strong>연결 상태:</strong> ${isGas ? 'GAS 웹 앱 세션 연결됨' : '로컬 계정 연결됨'}</div><div><strong>사용자:</strong> ${escapeHtml(displayName)}</div><div><strong>계정 이메일:</strong> ${escapeHtml(displayEmail)}</div><div><strong>스프레드시트 ID:</strong> <code>${escapeHtml(syncMeta.sheetId || '-')}</code></div><div><strong>스프레드시트:</strong> ${syncMeta.sheetUrl ? `<a href="${escapeHtml(syncMeta.sheetUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary); text-decoration:underline;">개인 시트 열기</a>` : '미생성'}</div><div><strong>데이터 버전:</strong> v${escapeHtml(syncMeta.dataVersion || 1)}</div><div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;"><button type="button" class="btn btn-primary" id="btnRefreshGasSession" style="flex:1;">계정·시트 동기화</button><button type="button" class="btn btn-outline" id="btnGoogleLogout">연결 해제</button></div></div>`;
             document.getElementById('btnRefreshGasSession').addEventListener('click', async () => {
               const sheetInput = document.getElementById('inputSheetUrl');
-              const targetUrl = (sheetInput && sheetInput.value.trim()) || syncMeta.sheetUrl || '';
-              const res = await GasBridge.syncSessionInfo(targetUrl);
+              const res = await GasBridge.syncSessionInfo((sheetInput && sheetInput.value.trim()) || syncMeta.sheetUrl || '');
               if (res.ok) {
-                if (res.meta.email) {
-                  state.settings.googleUser = {
-                    name: res.meta.email.split('@')[0] || 'GAS 사용자',
-                    email: res.meta.email
-                  };
-                }
-                if (res.meta.sheetUrl) {
-                  state.settings.sheetUrl = res.meta.sheetUrl;
-                  if (sheetInput) sheetInput.value = res.meta.sheetUrl;
-                }
-                saveSettings();
-                renderGoogleBadge();
-                if (state.view === 'settings') renderSettingsView();
-                closeGoogle();
+                if (res.meta.email) state.settings.googleUser = { name: res.meta.email.split('@')[0] || 'GAS 사용자', email: res.meta.email };
+                if (res.meta.sheetUrl) { state.settings.sheetUrl = res.meta.sheetUrl; if (sheetInput) sheetInput.value = res.meta.sheetUrl; }
+                saveSettings(); renderGoogleBadge(); if (state.view === 'settings') renderSettingsView(); closeGoogle();
                 showToast('GAS 계정 및 개인 스프레드시트 정보를 동기화했습니다.', 'success');
-              } else {
-                if (state.view === 'settings') renderSettingsView();
-                showToast(res.error || 'GAS 동기화에 실패했습니다.', 'error');
-              }
+              } else { if (state.view === 'settings') renderSettingsView(); showToast(res.error || 'GAS 동기화에 실패했습니다.', 'error'); }
             });
-            document.getElementById('btnGoogleLogout').addEventListener('click', () => {
-              state.settings.googleUser = null;
-              saveSettings();
-              renderGoogleBadge();
-              closeGoogle();
-              showToast('계정 표시가 해제되었습니다.', 'success');
-            });
+            document.getElementById('btnGoogleLogout').addEventListener('click', () => { state.settings.googleUser = null; saveSettings(); renderGoogleBadge(); closeGoogle(); showToast('계정 표시가 해제되었습니다.', 'success'); });
           } else {
-            body.innerHTML = `
-              <div style="padding:10px 0; text-align:center;">
-                <button type="button" class="btn btn-primary" style="width:100%; padding:12px 16px;" id="btnGisSignIn">구글 로그인</button>
-              </div>
-            `;
-            const gisBtn = document.getElementById('btnGisSignIn');
-            if (gisBtn) {
-              gisBtn.addEventListener('click', async () => {
-                try {
-                  const res = await GoogleAuthBridge.signInWithGoogle();
-                  if (res.ok && res.user && res.user.email) {
-                    state.settings.googleUser = {
-                      name: res.user.name,
-                      email: res.user.email
-                    };
-                    saveSettings();
-                    renderGoogleBadge();
-                    if (state.view === 'settings') renderSettingsView();
-                    closeGoogle();
-                    showToast(`${res.user.email} 계정으로 로그인되었습니다.`, 'success');
-                  } else if (res && res.error) {
-                    showToast(res.error, 'error');
-                  }
-                } catch (err) {
-                  showToast(err && err.message ? err.message : 'Google 로그인에 실패했습니다.', 'error');
-                }
-              });
-            }
+            body.innerHTML = `<div style="padding:10px 0; text-align:center;"><button type="button" class="btn btn-primary" style="width:100%; padding:12px 16px;" id="btnGisSignIn">구글 로그인</button></div>`;
+            document.getElementById('btnGisSignIn').addEventListener('click', async () => {
+              try {
+                const res = await GoogleAuthBridge.signInWithGoogle();
+                if (res.ok && res.user && res.user.email) {
+                  state.settings.googleUser = { name: res.user.name, email: res.user.email };
+                  saveSettings(); renderGoogleBadge(); if (state.view === 'settings') renderSettingsView(); closeGoogle();
+                  showToast(`${res.user.email} 계정으로 로그인되었습니다.`, 'success');
+                } else if (res && res.error) showToast(res.error, 'error');
+              } catch (err) { showToast(err && err.message ? err.message : 'Google 로그인에 실패했습니다.', 'error'); }
+            });
           }
           document.getElementById('googleModalBackdrop').classList.add('open');
         });
       }
 
-      /* ==========================================================
-         9. INIT
-         ========================================================== */
       function init() {
         loadAllStorage();
         renderGoogleBadge();
@@ -4447,28 +3445,16 @@ function apiPushAll(payload) {
         if (GasBridge.isGasWebApp() && typeof google !== 'undefined' && google.script && typeof google.script.run === 'function') {
           GasBridge.syncSessionInfo(state.settings.sheetUrl).then((res) => {
             if (res.ok) {
-              if (res.meta.email) {
-                state.settings.googleUser = {
-                  name: res.meta.email.split('@')[0] || 'GAS 사용자',
-                  email: res.meta.email
-                };
-              }
-              if (res.meta.sheetUrl) {
-                state.settings.sheetUrl = res.meta.sheetUrl;
-              }
-              saveSettings();
-              renderGoogleBadge();
-              if (state.view === 'settings') renderSettingsView();
+              if (res.meta.email) state.settings.googleUser = { name: res.meta.email.split('@')[0] || 'GAS 사용자', email: res.meta.email };
+              if (res.meta.sheetUrl) state.settings.sheetUrl = res.meta.sheetUrl;
+              saveSettings(); renderGoogleBadge(); if (state.view === 'settings') renderSettingsView();
             }
           });
         }
       }
 
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-      } else {
-        init();
-      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+      else init();
     })();
   </script>
 </body>
