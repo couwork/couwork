@@ -712,7 +712,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.28</span>
+        <span class="brand-ver" id="appVersionBadge">v1.29</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1189,7 +1189,7 @@
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.28';
+      const APP_VERSION = '1.29';
 
       /* ==========================================================
          1. SECURITY & UTILITY HELPERS
@@ -2942,7 +2942,23 @@
       function renderRecentCentersQuickButtons(dateStr) {
         const row = document.getElementById('recentCentersRow');
         if (!row) return;
-        const topList = getTopRecentCenters(dateStr, 3);
+        let topList = getTopRecentCenters(dateStr, 3);
+
+        // 최근 90일 내 기록이 없을 때도 클릭 가능한 기본 3개 센터 표시
+        if (!topList.length) {
+          const fallbackCodes = ['INC34', 'SSU1', 'INC11'];
+          topList = fallbackCodes
+            .map((code) => state.centers.find((c) => c.code === code))
+            .filter(Boolean)
+            .map((c) => ({
+              code: c.code,
+              name: c.name,
+              centerType: inferCenterType(c),
+              corp: c.corp || 'CFS',
+              count: 0
+            }));
+        }
+
         row.innerHTML = '';
         if (!topList.length) return;
 
@@ -2956,7 +2972,7 @@
           const isMatch = curCode && curCode === String(item.code || '').toUpperCase();
           btn.className = 'quick-chip' + (isMatch ? ' active' : '');
           const label = mode === 'en' ? item.code : item.name;
-          btn.textContent = `${label} (${item.count}회)`;
+          btn.textContent = item.count > 0 ? `${label} (${item.count}회)` : label;
           btn.addEventListener('click', () => {
             const picked = state.centers.find((c) => c.code === item.code || c.name === item.name);
             if (picked) {
