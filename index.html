@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.44 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.45 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -813,7 +813,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.44</span>
+        <span class="brand-ver" id="appVersionBadge">v1.45</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -892,7 +892,7 @@
         <ul>
           <li>사원님들 개인 데이터는 개인 구글 계정및 로컬(사용PC, Mobile 기기)에 저장되며, 본인이외에는 열람할 수 없습니다.</li>
           <li>couwork는 개발목업이며, 데이터 보존을 책임지지않습니다.</li>
-          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-18 19:56 KST</span></li>
+          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-18 20:07 KST</span></li>
         </ul>
       </footer>
     </section>
@@ -1035,7 +1035,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v1.44')
+      .setTitle('CouWork v1.45')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1489,11 +1489,11 @@ function apiPushAll(payload) {
   </div>
 
 
-  <!-- MODAL: Extra Work Input -->
-  <div class="modal-backdrop" id="extraWorkModalBackdrop" role="dialog" aria-modal="true">
-    <div class="modal modal-sm">
+  <!-- MODAL: Extra Work Input (Full Form matching Work Input Board) -->
+  <div class="modal-backdrop" id="extraWorkModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="extraWorkModalTitle">
+    <div class="modal">
       <div class="modal-header">
-        <div class="modal-title">추가근무 입력</div>
+        <div class="modal-title" id="extraWorkModalTitle">추가근무 입력 및 수정</div>
         <button type="button" class="icon-btn" id="btnCloseExtraWorkModal" aria-label="닫기">&times;</button>
       </div>
       <div class="modal-body">
@@ -1501,34 +1501,57 @@ function apiPushAll(payload) {
           <label class="form-label" for="extraWorkDate">근무일</label>
           <input type="date" id="extraWorkDate" class="form-control" readonly />
         </div>
-        <div class="form-group">
-          <label class="form-label" for="extraCenterCode">근무센터 (코드 또는 명칭)</label>
-          <input type="text" id="extraCenterCode" class="form-control" placeholder="예: CLS TW1, INC22" />
-        </div>
+
         <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="extraCenterType">센터구분</label>
+            <select id="extraCenterType" class="form-control">
+              <option value="ALL">전체</option>
+              <option value="상온">상온 (Core)</option>
+              <option value="상온반품">상온반품 (ARC)</option>
+              <option value="캠프">캠프 (Camp)</option>
+              <option value="신선">신선 (Fresh)</option>
+              <option value="신선이관">신선이관 (Fresh XD)</option>
+              <option value="신선나우">신선나우 (Fresh Now)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="extraCenterSearch">근무센터 (코드 또는 명칭)</label>
+            <input type="text" id="extraCenterSearch" class="form-control" placeholder="예: CLS TW1, INC22, 인천11" autocomplete="off" />
+            <div class="search-dropdown" id="extraCenterDropdown"></div>
+          </div>
+
           <div class="form-group">
             <label class="form-label" for="extraShift">근무조</label>
             <select id="extraShift" class="form-control">
-              <option value="주간조">주간조</option>
-              <option value="주간숏">주간숏</option>
-              <option value="오후조">오후조</option>
-              <option value="심야조">심야조</option>
-              <option value="심야숏">심야숏</option>
+              <option value="주간조">주간조 (Day)</option>
+              <option value="주간숏">주간숏 (Day Short)</option>
+              <option value="오후조">오후조 (Swing)</option>
+              <option value="심야조">심야조 (Night)</option>
+              <option value="심야숏">심야숏 (Night Short)</option>
             </select>
           </div>
+
           <div class="form-group">
-            <label class="form-label" for="extraProcess">공정</label>
+            <label class="form-label" for="extraProcess">공정선택</label>
             <select id="extraProcess" class="form-control">
-              <option value="IB">IB</option>
-              <option value="OB">OB</option>
-              <option value="HUB">HUB</option>
-              <option value="ICQA">ICQA</option>
-              <option value="QC">QC</option>
-              <option value="AR">AR</option>
-              <option value="Auto">Auto</option>
+              <option value="IB">IB 입고</option>
+              <option value="OB">OB 출고</option>
+              <option value="HUB">HUB 허브</option>
+              <option value="ICQA">ICQA 재고관리</option>
+              <option value="QC">QC 검품</option>
+              <option value="AR">AR 반품</option>
+              <option value="Auto">Auto 자동화</option>
             </select>
           </div>
         </div>
+
+        <div class="form-group">
+          <label class="form-label" for="extraDetail">세부근무내용</label>
+          <input type="text" id="extraDetail" class="form-control" placeholder="예: 복수근무, 2층 피킹, 워터스파이더 등" />
+        </div>
+
         <div class="form-grid">
           <div class="form-group">
             <label class="form-label" for="extraStartTime">시작시간</label>
@@ -1539,19 +1562,45 @@ function apiPushAll(payload) {
             <input type="time" id="extraEndTime" class="form-control" value="03:00" />
           </div>
         </div>
+
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:10px;">
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; cursor:pointer;">
+            <input type="checkbox" id="extraIsHoliday" />
+            <span>법정공휴일 / 6일차 특근 적용</span>
+          </label>
+          <span class="card-sub" id="extraBreakHint">휴게시간 자동 계산</span>
+        </div>
+
         <div class="form-grid">
           <div class="form-group">
-            <label class="form-label" for="extraGrossPay">세전액 (원)</label>
+            <label class="form-label" for="extraIncentive">인센티브 (과세, 원)</label>
+            <input type="number" id="extraIncentive" class="form-control" value="0" min="0" step="1000" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="extraTransport">교통비지원 (비과세, 원)</label>
+            <input type="number" id="extraTransport" class="form-control" value="0" min="0" step="500" />
+          </div>
+        </div>
+
+        <div class="calc-panel">
+          <div class="calc-row"><span>실제 근무시간 (휴게 제외)</span><span id="extraCalcHours">-</span></div>
+          <div class="calc-row"><span>예상 세전 합계</span><span id="extraCalcGross">0원</span></div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="extraGrossPay">급여세전액 (원)</label>
             <input type="number" id="extraGrossPay" class="form-control" value="0" min="0" step="10" />
           </div>
           <div class="form-group">
-            <label class="form-label" for="extraNetPay">세후액 (원)</label>
+            <label class="form-label" for="extraNetPay">예상 세후액 (원)</label>
             <input type="number" id="extraNetPay" class="form-control" value="0" min="0" step="10" />
           </div>
         </div>
+
         <div class="form-group">
-          <label class="form-label" for="extraDetail">세부내용/메모</label>
-          <input type="text" id="extraDetail" class="form-control" placeholder="예: 복수근무" />
+          <label class="form-label" for="extraMemo">기타 메모</label>
+          <textarea id="extraMemo" class="form-control" placeholder="특이사항이나 메모를 입력하세요."></textarea>
         </div>
       </div>
       <div class="modal-footer">
@@ -1570,7 +1619,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.44';
+      const APP_VERSION = '1.45';
 
       function escapeHtml(str) {
         if (str === null || str === undefined) return '';
@@ -3325,6 +3374,22 @@ function apiPushAll(payload) {
         });
       }
 
+      function recalcExtraDraft() {
+        const startTime = document.getElementById('extraStartTime').value || '17:00';
+        const endTime = document.getElementById('extraEndTime').value || '03:00';
+        const shift = document.getElementById('extraShift').value;
+        const rawCenter = (document.getElementById('extraCenterSearch').value || '').toUpperCase();
+        const corp = rawCenter.includes('CLS') || rawCenter.includes('TW1') ? 'CLS' : 'CFS';
+        const breakHrs = getBreakHours(corp, shift);
+        const actualHours = Number(Math.max(0, calcDurationHours(startTime, endTime) - breakHrs).toFixed(2));
+        const inc = Math.max(0, Number(document.getElementById('extraIncentive').value) || 0);
+        const tr = Math.max(0, Number(document.getElementById('extraTransport').value) || 0);
+        const gross = Math.max(0, Number(document.getElementById('extraGrossPay').value) || 0);
+        document.getElementById('extraBreakHint').textContent = `휴게시간: ${breakHrs}시간 (${corp})`;
+        document.getElementById('extraCalcHours').textContent = `${actualHours.toFixed(1)}시간`;
+        document.getElementById('extraCalcGross').textContent = formatWon(gross + inc + tr);
+      }
+
       function triggerExtraWorkPopup() {
         const dateStr = document.getElementById('workDate').value;
         if (!dateStr) return;
@@ -3334,14 +3399,20 @@ function apiPushAll(payload) {
           (yes) => {
             if (!yes) return;
             document.getElementById('extraWorkDate').value = dateStr;
-            document.getElementById('extraCenterCode').value = '';
-            document.getElementById('extraShift').value = '오후조';
-            document.getElementById('extraProcess').value = 'HUB';
+            document.getElementById('extraCenterType').value = document.getElementById('workCenterType').value || 'ALL';
+            document.getElementById('extraCenterSearch').value = '';
+            document.getElementById('extraShift').value = document.getElementById('workShift').value || '오후조';
+            document.getElementById('extraProcess').value = document.getElementById('workProcess').value || 'HUB';
+            document.getElementById('extraDetail').value = '복수근무';
             document.getElementById('extraStartTime').value = '17:00';
             document.getElementById('extraEndTime').value = '03:00';
+            document.getElementById('extraIsHoliday').checked = document.getElementById('workIsHoliday').checked;
+            document.getElementById('extraIncentive').value = 0;
+            document.getElementById('extraTransport').value = 0;
             document.getElementById('extraGrossPay').value = 0;
             document.getElementById('extraNetPay').value = 0;
-            document.getElementById('extraDetail').value = '복수근무';
+            document.getElementById('extraMemo').value = '';
+            recalcExtraDraft();
             document.getElementById('extraWorkModalBackdrop').classList.add('open');
           }
         );
@@ -3369,30 +3440,44 @@ function apiPushAll(payload) {
         document.getElementById('btnAddExtraWorkInline')?.addEventListener('click', triggerExtraWorkPopup);
         document.getElementById('btnCloseExtraWorkModal')?.addEventListener('click', () => document.getElementById('extraWorkModalBackdrop').classList.remove('open'));
         document.getElementById('btnCancelExtraWork')?.addEventListener('click', () => document.getElementById('extraWorkModalBackdrop').classList.remove('open'));
+        ['extraStartTime', 'extraEndTime', 'extraShift', 'extraCenterType', 'extraCenterSearch', 'extraIncentive', 'extraTransport', 'extraGrossPay'].forEach((id) => {
+          document.getElementById(id)?.addEventListener('input', recalcExtraDraft);
+          document.getElementById(id)?.addEventListener('change', recalcExtraDraft);
+        });
         document.getElementById('btnSaveExtraWork')?.addEventListener('click', () => {
           const dateStr = document.getElementById('extraWorkDate').value;
-          const rawCenter = document.getElementById('extraCenterCode').value.trim();
+          const rawCenter = document.getElementById('extraCenterSearch').value.trim();
           if (!dateStr || !rawCenter) { showToast('추가근무 센터를 입력하세요.', 'error'); return; }
           const existing = getRecordByDate(dateStr);
           if (!existing) { showToast('먼저 기본 근무를 저장한 뒤 추가근무를 입력하세요.', 'error'); return; }
           const startTime = document.getElementById('extraStartTime').value || '17:00';
           const endTime = document.getElementById('extraEndTime').value || '03:00';
           const shift = document.getElementById('extraShift').value;
-          const corp = rawCenter.toUpperCase().includes('CLS') || rawCenter.toUpperCase().includes('TW1') ? 'CLS' : 'CFS';
+          const centerType = document.getElementById('extraCenterType').value || 'ALL';
+          const matchedCenter = state.centers.find((c) => (c.code && c.code.toUpperCase() === rawCenter.toUpperCase()) || (c.name && c.name === rawCenter));
+          const corp = (matchedCenter && matchedCenter.corp) || (rawCenter.toUpperCase().includes('CLS') || rawCenter.toUpperCase().includes('TW1') ? 'CLS' : 'CFS');
           const breakHrs = getBreakHours(corp, shift);
           const actualHours = Number(Math.max(0, calcDurationHours(startTime, endTime) - breakHrs).toFixed(2));
+          const incentive = Math.max(0, Number(document.getElementById('extraIncentive').value) || 0);
+          const transport = Math.max(0, Number(document.getElementById('extraTransport').value) || 0);
+          const grossPay = Math.max(0, Number(document.getElementById('extraGrossPay').value) || 0) + incentive + transport;
           const extraObj = {
             corp,
-            centerCode: rawCenter.toUpperCase(),
-            centerName: rawCenter,
+            centerType,
+            centerCode: (matchedCenter && matchedCenter.code) || rawCenter.toUpperCase(),
+            centerName: (matchedCenter && matchedCenter.name) || rawCenter,
             shift,
             process: document.getElementById('extraProcess').value,
             startTime,
             endTime,
             actualHours,
-            grossPay: Math.max(0, Number(document.getElementById('extraGrossPay').value) || 0),
+            isHoliday: document.getElementById('extraIsHoliday').checked,
+            incentive,
+            transport,
+            grossPay,
             netPay: Math.max(0, Number(document.getElementById('extraNetPay').value) || 0),
-            detail: document.getElementById('extraDetail').value.trim() || '복수근무'
+            detail: document.getElementById('extraDetail').value.trim() || '복수근무',
+            memo: document.getElementById('extraMemo').value.trim()
           };
           existing.extraShifts = Array.isArray(existing.extraShifts) ? existing.extraShifts : [];
           existing.extraShifts.push(extraObj);
