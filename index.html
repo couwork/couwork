@@ -404,7 +404,7 @@
     .tag-warn { background: var(--warning-soft); color: var(--warning); }
     .tag-danger { background: var(--danger-soft); color: var(--danger); }
 
-    /* Accordion (Stats & Annual) */
+    /* Accordion */
     .accordion-item {
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
@@ -461,7 +461,7 @@
       border: 1px solid var(--border);
       animation: modalIn 0.18s ease;
     }
-    .modal.modal-sm { max-width: 420px; }
+    .modal.modal-sm { max-width: 440px; }
     @keyframes modalIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
     .modal-header {
       padding: 16px 20px;
@@ -638,6 +638,8 @@
       font-weight: 600;
       box-shadow: var(--shadow-md);
       animation: fadeIn 0.2s ease;
+      max-width: 92vw;
+      text-align: center;
     }
     .toast.success { background: #059669; }
     .toast.error { background: #dc2626; }
@@ -885,11 +887,13 @@
       </div>
 
       <div class="card">
-        <div class="card-title" style="margin-bottom:6px;">구글 스프레드시트 연동 &amp; 데이터 백업</div>
-        <div class="card-sub" style="margin-bottom:12px;">PC/모바일 동기화를 위해 Google Apps Script 웹 앱 URL을 입력하세요. 응답은 <code>{ ok: true, version, data }</code> 형식을 검증합니다.</div>
+        <div class="card-title" style="margin-bottom:6px;">구글 드라이브(appDataFolder) 클라우드 동기화 &amp; 백업</div>
+        <div class="card-sub" style="margin-bottom:12px;">
+          스프레드시트 없이 Google Drive의 앱 전용 숨김 폴더(<code>appDataFolder</code>)에 <code>couwork_data.json</code>으로 사용자 데이터를 저장·복원합니다.
+        </div>
         <div style="margin-bottom:12px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span class="tag tag-warn" id="gasEnvBadge">GAS 미연결 / 미리보기 모드</span>
-          <span class="card-sub" id="gasEnvHint">브라우저 미리보기에서는 가상 동기화 및 충돌 테스트를 실행할 수 있습니다.</span>
+          <span class="tag tag-fresh" id="cloudEnvBadge">Drive appDataFolder 모드</span>
+          <span class="card-sub" id="cloudEnvHint">구글 로그인 시 본인 계정의 앱 전용 폴더에 기록과 설정이 저장됩니다.</span>
         </div>
         <div class="form-group">
           <label class="form-label" for="inputGoogleClientId">Google OAuth 클라이언트 ID (GIS)</label>
@@ -897,13 +901,14 @@
           <span class="card-sub">Google Cloud Console의 '승인된 자바스크립트 원본'에 현재 호스팅 도메인을 등록해야 합니다.</span>
         </div>
         <div class="form-group">
-          <label class="form-label" for="inputSheetUrl">Apps Script 웹 앱 URL</label>
-          <input type="url" id="inputSheetUrl" class="form-control" placeholder="https://script.google.com/macros/s/.../exec" />
+          <label class="form-label" style="gap:8px; justify-content:flex-start; cursor:pointer;">
+            <input type="checkbox" id="chkAutoSyncOnSave" />
+            <span>근무 저장/삭제 시 Drive 앱 폴더에 자동 업로드</span>
+          </label>
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:8px;">
-          <button type="button" class="btn btn-primary" id="btnExportSheet">시트 내보내기</button>
-          <button type="button" class="btn btn-secondary" id="btnImportSheet">시트 불러오기</button>
-          <button type="button" class="btn btn-danger" id="btnTestConflict">충돌 테스트</button>
+          <button type="button" class="btn btn-primary" id="btnExportSheet">드라이브에 저장 (Push)</button>
+          <button type="button" class="btn btn-secondary" id="btnImportSheet">드라이브에서 불러오기 (Pull)</button>
           <button type="button" class="btn btn-outline" id="btnBackupDownload">백업파일 저장 (JSON)</button>
           <button type="button" class="btn btn-outline" id="btnBackupUploadTrigger">백업 불러오기 (JSON)</button>
           <input type="file" id="inputBackupFile" accept="application/json" style="display:none;" />
@@ -921,7 +926,6 @@
         <button type="button" class="icon-btn" id="btnCloseWorkModal" aria-label="닫기">&times;</button>
       </div>
       <div class="modal-body">
-        <!-- Date -->
         <div class="form-group">
           <label class="form-label" for="workDate">근무일</label>
           <div class="date-nav-row">
@@ -932,7 +936,6 @@
         </div>
 
         <div class="form-grid">
-          <!-- Center Category -->
           <div class="form-group">
             <label class="form-label" for="workCenterType">센터구분</label>
             <select id="workCenterType" class="form-control">
@@ -943,7 +946,6 @@
             </select>
           </div>
 
-          <!-- Center Searchable Input -->
           <div class="form-group">
             <label class="form-label">
               <span>근무센터 (코드순 검색)</span>
@@ -953,7 +955,6 @@
             <div class="search-dropdown" id="centerSearchDropdown"></div>
           </div>
 
-          <!-- Shift -->
           <div class="form-group">
             <label class="form-label" for="workShift">근무조</label>
             <select id="workShift" class="form-control">
@@ -965,7 +966,6 @@
             </select>
           </div>
 
-          <!-- Process -->
           <div class="form-group">
             <label class="form-label" for="workProcess">공정선택</label>
             <select id="workProcess" class="form-control">
@@ -984,7 +984,6 @@
           <input type="text" id="workDetail" class="form-control" placeholder="예: 2층 피킹, 워터스파이더 등" />
         </div>
 
-        <!-- Times & Quick Select -->
         <div class="form-grid">
           <div class="form-group">
             <label class="form-label" for="workStartTime">
@@ -1014,7 +1013,6 @@
 
         <div class="wage-warn-box" id="wageWarnBox"></div>
 
-        <!-- Allowances -->
         <div class="form-grid">
           <div class="form-group">
             <label class="form-label" for="workIncentive">인센티브 (과세, 원)</label>
@@ -1026,7 +1024,6 @@
           </div>
         </div>
 
-        <!-- Auto Wage Breakdown -->
         <div class="calc-panel">
           <div class="calc-row"><span>기본 근무시간</span><span id="calcBaseTime">-</span></div>
           <div class="calc-row"><span>실제 근무시간 (휴게 제외)</span><span id="calcActualHours">-</span></div>
@@ -1111,7 +1108,7 @@
     </div>
   </div>
 
-  <!-- MODAL: Custom Confirm Popup (조출 / 연장 / 삭제) -->
+  <!-- MODAL: Custom Confirm Popup -->
   <div class="modal-backdrop" id="confirmModalBackdrop" role="dialog" aria-modal="true">
     <div class="modal modal-sm">
       <div class="modal-header">
@@ -1127,53 +1124,18 @@
     </div>
   </div>
 
-  <!-- MODAL: Google Account Login (GIS + Manual Fallback) -->
+  <!-- MODAL: Google Account & Drive Sync -->
   <div class="modal-backdrop" id="googleModalBackdrop" role="dialog" aria-modal="true">
     <div class="modal modal-sm">
       <div class="modal-header">
-        <div class="modal-title">구글 계정 연결</div>
+        <div class="modal-title">구글 계정 &amp; 드라이브 연결</div>
         <button type="button" class="icon-btn" id="btnCloseGoogleModal" aria-label="닫기">&times;</button>
       </div>
       <div class="modal-body" id="googleModalBody"></div>
     </div>
   </div>
 
-  <!-- MODAL: Sync Conflict Resolution -->
-  <div class="modal-backdrop" id="conflictModalBackdrop" role="dialog" aria-modal="true">
-    <div class="modal modal-sm">
-      <div class="modal-header">
-        <div class="modal-title" style="color:var(--danger);">동기화 충돌 감지</div>
-        <button type="button" class="icon-btn" id="btnCloseConflictModal" aria-label="닫기">&times;</button>
-      </div>
-      <div class="modal-body">
-        <p style="font-size:13px; color:var(--text-sub); margin-bottom:12px;">
-          시트의 데이터 버전이 현재 로컬 기준 버전보다 최신입니다. 어떻게 처리할까요?
-        </p>
-        <div class="calc-panel" style="margin:0 0 12px 0;">
-          <div class="calc-row">
-            <span>로컬 기준 버전</span>
-            <strong id="conflictLocalVer">v0</strong>
-          </div>
-          <div class="calc-row">
-            <span>서버(시트) 최신 버전</span>
-            <strong style="color:var(--danger);" id="conflictServerVer">v1</strong>
-          </div>
-        </div>
-        <p id="conflictMessage" style="font-size:12px; color:var(--text-muted); margin-bottom:14px;"></p>
-        <div style="display:flex; flex-direction:column; gap:8px;">
-          <button type="button" class="btn btn-primary" id="btnConflictPull">최신 시트 불러오기</button>
-          <button type="button" class="btn btn-danger" id="btnConflictForce">로컬 데이터로 강제 덮어쓰기</button>
-          <button type="button" class="btn btn-secondary" id="btnConflictCancel">취소</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <div class="toast-container" id="toastContainer"></div>
-
-  <script>
-    window.__INITIAL_USER__ = window.__INITIAL_USER__ || { email: '', hasGoogleEmail: false, sheetId: '', sheetUrl: '' };
-  </script>
 
   <script>
     (function () {
@@ -1221,7 +1183,12 @@
         el.className = 'toast ' + type;
         el.textContent = msg;
         box.appendChild(el);
-        setTimeout(() => { el.remove(); }, 2800);
+        setTimeout(() => { el.remove(); }, 3400);
+      }
+
+      function isInAppBrowser() {
+        const ua = String(navigator.userAgent || '');
+        return /KAKAOTALK|NAVER|FBAN|FBAV|Instagram|Line\/|Twitter|DaumApps|everytimeapp|Snapchat/i.test(ua);
       }
 
       let confirmCallback = null;
@@ -1241,489 +1208,17 @@
       }
 
       /* ==========================================================
-         2. STORAGE KEYS (4-PART STRUCTURE)
+         2. STORAGE KEYS & INITIAL DATA
          ========================================================== */
       const KEY_CENTERS = 'couwork_centers';
       const KEY_SETTINGS = 'couwork_settings';
       const KEY_WAGES = 'couwork_wages_yearly';
       const RECORD_PREFIX = 'couwork_records_';
-      const KEY_GAS_SYNC_META = 'couwork_gas_sync_meta';
-      // 필요 시 아래 상수에 실제 Google OAuth 클라이언트 ID를 넣어두면 별도 입력 없이 바로 사용할 수 있습니다.
+      const KEY_DRIVE_SYNC_META = 'couwork_drive_sync_meta';
+      const DRIVE_FILE_NAME = 'couwork_data.json';
+      const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
       const DEFAULT_GOOGLE_CLIENT_ID = '861279542083-1plsqvgvv1ng9qp32lbjifrdhjrmn1e4.apps.googleusercontent.com';
 
-      /* ==========================================================
-         2-0-A. GOOGLE IDENTITY SERVICES (GIS) HELPER
-         ========================================================== */
-      const GoogleAuthBridge = (() => {
-        let scriptLoadingPromise = null;
-
-        function getClientId() {
-          const fromGlobal = typeof window.COUWORK_GOOGLE_CLIENT_ID === 'string'
-            ? window.COUWORK_GOOGLE_CLIENT_ID.trim()
-            : '';
-          const fromSettings = (state.settings && state.settings.googleClientId)
-            ? String(state.settings.googleClientId).trim()
-            : '';
-          const fromDefault = typeof DEFAULT_GOOGLE_CLIENT_ID === 'string'
-            ? DEFAULT_GOOGLE_CLIENT_ID.trim()
-            : '';
-          return fromGlobal || fromSettings || fromDefault;
-        }
-
-        function loadGisScript() {
-          if (window.google && window.google.accounts && window.google.accounts.id) {
-            return Promise.resolve(true);
-          }
-          if (scriptLoadingPromise) return scriptLoadingPromise;
-
-          scriptLoadingPromise = new Promise((resolve, reject) => {
-            const existing = document.querySelector('script[data-gis-sdk="true"]');
-            if (existing) {
-              existing.addEventListener('load', () => resolve(true));
-              existing.addEventListener('error', () => reject(new Error('Google Identity Services 스크립트 로드 실패')));
-              return;
-            }
-            const s = document.createElement('script');
-            s.src = 'https://accounts.google.com/gsi/client';
-            s.async = true;
-            s.defer = true;
-            s.dataset.gisSdk = 'true';
-            s.onload = () => resolve(true);
-            s.onerror = () => reject(new Error('Google Identity Services 스크립트를 불러올 수 없습니다.'));
-            document.head.appendChild(s);
-          }).catch((err) => {
-            scriptLoadingPromise = null;
-            throw err;
-          });
-
-          return scriptLoadingPromise;
-        }
-
-        function decodeJwtPayload(credential) {
-          const parts = String(credential || '').split('.');
-          if (parts.length < 2) throw new Error('유효하지 않은 Google ID 토큰입니다.');
-          const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-          const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
-          const jsonStr = decodeURIComponent(
-            atob(padded)
-              .split('')
-              .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-              .join('')
-          );
-          return JSON.parse(jsonStr);
-        }
-
-        async function signInWithGoogle(overrideClientId) {
-          const clientId = String(overrideClientId || getClientId() || '').trim();
-          if (!clientId) {
-            return {
-              ok: false,
-              error: 'Google OAuth 클라이언트 ID가 설정되지 않았습니다. 설정 화면이나 로그인 창에 클라이언트 ID를 입력하세요.'
-            };
-          }
-
-          await loadGisScript();
-
-          return new Promise((resolve, reject) => {
-            let settled = false;
-            const finishReject = (err) => {
-              if (settled) return;
-              settled = true;
-              reject(err);
-            };
-            const finishResolve = (payload) => {
-              if (settled) return;
-              settled = true;
-              resolve(payload);
-            };
-
-            const onUnhandledFedCmRejection = (event) => {
-              const reasonMsg = String((event && event.reason && (event.reason.message || event.reason)) || '');
-              if (
-                reasonMsg.includes('identity-credentials-get') ||
-                reasonMsg.includes('NotAllowedError') ||
-                reasonMsg.toLowerCase().includes('fedcm')
-              ) {
-                if (typeof event.preventDefault === 'function') {
-                  event.preventDefault();
-                }
-                finishReject(new Error(
-                  '현재 미리보기(iframe) 환경에서는 브라우저 권한 정책(identity-credentials-get)으로 인해 Google 로그인 프롬프트가 차단될 수 있습니다. ' +
-                  'https://couwork.github.io/couwork/ 를 새 브라우저 탭에서 직접 열어 테스트해 주세요.'
-                ));
-              }
-            };
-
-            window.addEventListener('unhandledrejection', onUnhandledFedCmRejection);
-
-            try {
-              window.google.accounts.id.initialize({
-                client_id: clientId,
-                use_fedcm_for_prompt: false,
-                callback: (response) => {
-                  window.removeEventListener('unhandledrejection', onUnhandledFedCmRejection);
-                  try {
-                    if (!response || !response.credential) {
-                      finishReject(new Error('구글 로그인 응답에 credential이 없습니다.'));
-                      return;
-                    }
-                    const payload = decodeJwtPayload(response.credential);
-                    finishResolve({
-                      ok: true,
-                      user: {
-                        name: payload.name || (payload.email ? payload.email.split('@')[0] : 'Google 사용자'),
-                        email: payload.email || '',
-                        sub: payload.sub || '',
-                        provider: 'gis'
-                      }
-                    });
-                  } catch (parseErr) {
-                    finishReject(parseErr);
-                  }
-                }
-              });
-
-              window.google.accounts.id.prompt((notification) => {
-                if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-                  window.removeEventListener('unhandledrejection', onUnhandledFedCmRejection);
-                  const reason = typeof notification.getNotDisplayedReason === 'function'
-                    ? notification.getNotDisplayedReason()
-                    : '';
-                  finishReject(new Error(
-                    `구글 로그인 창이 표시되지 않았습니다 (${reason || '미표시'}). ` +
-                    `새 브라우저 탭(https://couwork.github.io/couwork/)에서 열거나 Cloud Console의 승인된 자바스크립트 원본(https://couwork.github.io)을 확인하세요.`
-                  ));
-                }
-              });
-            } catch (err) {
-              window.removeEventListener('unhandledrejection', onUnhandledFedCmRejection);
-              finishReject(err);
-            }
-          });
-        }
-
-        return {
-          getClientId,
-          loadGisScript,
-          signInWithGoogle
-        };
-      })();
-
-      /* ==========================================================
-         2-0. GAS BRIDGE MODULE (REAL GAS + PREVIEW SIMULATION)
-         ========================================================== */
-      const GasBridge = (() => {
-        function isGasWebApp() {
-          const hasScriptRun = typeof google !== 'undefined'
-            && google.script
-            && typeof google.script.run === 'function';
-          const hasInjectedUser = Boolean(
-            window.__INITIAL_USER__
-            && (window.__INITIAL_USER__.email || window.__INITIAL_USER__.sheetId || window.__INITIAL_USER__.sheetUrl)
-          );
-          return Boolean(hasScriptRun || hasInjectedUser);
-        }
-
-        function getSyncMeta() {
-          try {
-            const raw = localStorage.getItem(KEY_GAS_SYNC_META);
-            const parsed = raw ? JSON.parse(raw) : {};
-            const initUser = window.__INITIAL_USER__ || {};
-            return {
-              email: parsed.email || initUser.email || '',
-              sheetId: parsed.sheetId || initUser.sheetId || '',
-              sheetUrl: parsed.sheetUrl || initUser.sheetUrl || '',
-              dataVersion: Number(parsed.dataVersion || 1),
-              lastSuccessAt: parsed.lastSuccessAt || '',
-              lastErrorAt: parsed.lastErrorAt || '',
-              lastErrorMsg: parsed.lastErrorMsg || ''
-            };
-          } catch (err) {
-            return {
-              email: '',
-              sheetId: '',
-              sheetUrl: '',
-              dataVersion: 1,
-              lastSuccessAt: '',
-              lastErrorAt: '',
-              lastErrorMsg: ''
-            };
-          }
-        }
-
-        function saveSyncMeta(patch) {
-          const next = { ...getSyncMeta(), ...(patch || {}) };
-          localStorage.setItem(KEY_GAS_SYNC_META, JSON.stringify(next));
-          return next;
-        }
-
-        function collectAllPartitions() {
-          const partitions = {};
-          for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i);
-            if (!key) continue;
-            if (
-              key === KEY_CENTERS ||
-              key === KEY_SETTINGS ||
-              key === KEY_WAGES ||
-              key.startsWith(RECORD_PREFIX)
-            ) {
-              try {
-                partitions[key] = JSON.parse(localStorage.getItem(key));
-              } catch (err) {
-                partitions[key] = localStorage.getItem(key);
-              }
-            }
-          }
-          return partitions;
-        }
-
-        function applyPartitionsToLocal(partitions) {
-          if (!partitions || typeof partitions !== 'object') {
-            throw new Error('유효한 파티션 데이터가 없습니다.');
-          }
-          Object.keys(partitions).forEach((key) => {
-            if (
-              key === KEY_CENTERS ||
-              key === KEY_SETTINGS ||
-              key === KEY_WAGES ||
-              key.startsWith(RECORD_PREFIX)
-            ) {
-              const val = partitions[key];
-              if (val !== null && val !== undefined) {
-                localStorage.setItem(key, typeof val === 'string' ? val : JSON.stringify(val));
-              }
-            }
-          });
-        }
-
-        function callGasServer(fnName, payload) {
-          return new Promise((resolve, reject) => {
-            if (typeof google === 'undefined' || !google.script || typeof google.script.run !== 'function') {
-              reject(new Error('Google Apps Script 실행 환경을 찾을 수 없습니다.'));
-              return;
-            }
-            google.script.run
-              .withSuccessHandler((res) => {
-                if (!res || typeof res !== 'object' || typeof res.ok !== 'boolean') {
-                  reject(new Error('GAS 서버 응답 형식이 올바르지 않습니다.'));
-                  return;
-                }
-                resolve(res);
-              })
-              .withFailureHandler((err) => {
-                reject(new Error((err && err.message) || 'GAS 서버 호출 중 오류가 발생했습니다.'));
-              })[fnName](payload);
-          });
-        }
-
-        async function syncSessionInfo(sheetUrl) {
-          const meta = getSyncMeta();
-          const targetUrl = String(sheetUrl || meta.sheetUrl || '').trim();
-
-          if (typeof google !== 'undefined' && google.script && typeof google.script.run === 'function') {
-            try {
-              const res = await callGasServer('apiGetSessionInfo', targetUrl);
-              if (!res.ok) {
-                const errMeta = saveSyncMeta({
-                  lastErrorAt: new Date().toLocaleString('ko-KR'),
-                  lastErrorMsg: res.error || 'GAS 세션 정보를 불러오지 못했습니다.'
-                });
-                return { ok: false, error: errMeta.lastErrorMsg, meta: errMeta };
-              }
-              const okMeta = saveSyncMeta({
-                email: res.userEmail || meta.email,
-                sheetId: res.sheetId || meta.sheetId,
-                sheetUrl: res.sheetUrl || targetUrl || meta.sheetUrl,
-                dataVersion: Number(res.serverVersion || meta.dataVersion || 1),
-                lastSuccessAt: new Date().toLocaleString('ko-KR'),
-                lastErrorMsg: ''
-              });
-              return { ok: true, meta: okMeta };
-            } catch (err) {
-              const errMeta = saveSyncMeta({
-                lastErrorAt: new Date().toLocaleString('ko-KR'),
-                lastErrorMsg: err.message
-              });
-              return { ok: false, error: err.message, meta: errMeta };
-            }
-          }
-
-          if (meta.email || meta.sheetUrl || meta.sheetId) {
-            const okMeta = saveSyncMeta({
-              sheetUrl: targetUrl || meta.sheetUrl,
-              lastSuccessAt: new Date().toLocaleString('ko-KR'),
-              lastErrorMsg: ''
-            });
-            return { ok: true, meta: okMeta };
-          }
-
-          return {
-            ok: false,
-            error: '연결된 GAS 계정 또는 스프레드시트 정보가 없습니다.',
-            meta
-          };
-        }
-
-        function hydrateInitialUser() {
-          const initUser = window.__INITIAL_USER__;
-          if (!initUser || typeof initUser !== 'object') return;
-          if (!initUser.email && !initUser.sheetId && !initUser.sheetUrl) return;
-          const current = getSyncMeta();
-          saveSyncMeta({
-            email: initUser.email || current.email,
-            sheetId: initUser.sheetId || current.sheetId,
-            sheetUrl: initUser.sheetUrl || current.sheetUrl
-          });
-        }
-
-        async function exportToSheet(sheetUrl, options = {}) {
-          const meta = getSyncMeta();
-          const targetUrl = String(sheetUrl || meta.sheetUrl || '').trim();
-          const baseVersion = Number(meta.dataVersion || 1);
-          const forceOverwrite = Boolean(options.forceOverwrite);
-
-          if (typeof google !== 'undefined' && google.script && typeof google.script.run === 'function') {
-            try {
-              const res = await callGasServer('apiPushAll', {
-                sheetIdOrUrl: targetUrl,
-                baseVersion,
-                forceOverwrite,
-                partitions: collectAllPartitions()
-              });
-              if (!res.ok) {
-                const errMeta = saveSyncMeta({
-                  lastErrorAt: new Date().toLocaleString('ko-KR'),
-                  lastErrorMsg: res.error || '시트 내보내기 실패'
-                });
-                return {
-                  ok: false,
-                  code: res.code || 'ERROR',
-                  error: errMeta.lastErrorMsg,
-                  serverVersion: res.serverVersion,
-                  meta: errMeta
-                };
-              }
-              const okMeta = saveSyncMeta({
-                email: res.userEmail || meta.email,
-                sheetId: res.sheetId || meta.sheetId,
-                sheetUrl: res.sheetUrl || targetUrl || meta.sheetUrl,
-                dataVersion: Number(res.serverVersion || baseVersion + 1),
-                lastSuccessAt: new Date().toLocaleString('ko-KR'),
-                lastErrorMsg: ''
-              });
-              return { ok: true, meta: okMeta };
-            } catch (err) {
-              const errMeta = saveSyncMeta({
-                lastErrorAt: new Date().toLocaleString('ko-KR'),
-                lastErrorMsg: err.message
-              });
-              return { ok: false, code: 'ERROR', error: err.message, meta: errMeta };
-            }
-          }
-
-          if (!targetUrl) {
-            const msg = '웹 앱 URL을 먼저 입력하세요.';
-            const errMeta = saveSyncMeta({
-              lastErrorAt: new Date().toLocaleString('ko-KR'),
-              lastErrorMsg: msg
-            });
-            return { ok: false, code: 'INVALID_URL', error: msg, meta: errMeta };
-          }
-
-          if (!forceOverwrite && meta.dataVersion < 2 && options.simulateConflict) {
-            const msg = `동기화 충돌: 시트 버전(v2)이 현재 로컬 기준 버전(v${baseVersion})보다 최신입니다.`;
-            const errMeta = saveSyncMeta({
-              lastErrorAt: new Date().toLocaleString('ko-KR'),
-              lastErrorMsg: msg
-            });
-            return {
-              ok: false,
-              code: 'CONFLICT',
-              error: msg,
-              serverVersion: 2,
-              meta: errMeta
-            };
-          }
-
-          const nextVer = forceOverwrite ? Math.max(baseVersion + 1, 3) : baseVersion + 1;
-          const okMeta = saveSyncMeta({
-            sheetUrl: targetUrl,
-            dataVersion: nextVer,
-            lastSuccessAt: new Date().toLocaleString('ko-KR'),
-            lastErrorMsg: ''
-          });
-          return { ok: true, meta: okMeta };
-        }
-
-        async function importFromSheet(sheetUrl) {
-          const meta = getSyncMeta();
-          const targetUrl = String(sheetUrl || meta.sheetUrl || '').trim();
-
-          if (typeof google !== 'undefined' && google.script && typeof google.script.run === 'function') {
-            try {
-              const res = await callGasServer('apiPullAll', targetUrl);
-              if (!res.ok || !res.partitions || typeof res.partitions !== 'object') {
-                const msg = (res && res.error) || '시트에서 유효한 데이터를 받지 못했습니다.';
-                const errMeta = saveSyncMeta({
-                  lastErrorAt: new Date().toLocaleString('ko-KR'),
-                  lastErrorMsg: msg
-                });
-                return { ok: false, error: msg, meta: errMeta };
-              }
-
-              applyPartitionsToLocal(res.partitions);
-              const okMeta = saveSyncMeta({
-                email: res.userEmail || meta.email,
-                sheetId: res.sheetId || meta.sheetId,
-                sheetUrl: res.sheetUrl || targetUrl || meta.sheetUrl,
-                dataVersion: Number(res.serverVersion || meta.dataVersion || 1),
-                lastSuccessAt: new Date().toLocaleString('ko-KR'),
-                lastErrorMsg: ''
-              });
-              return { ok: true, meta: okMeta };
-            } catch (err) {
-              const errMeta = saveSyncMeta({
-                lastErrorAt: new Date().toLocaleString('ko-KR'),
-                lastErrorMsg: err.message
-              });
-              return { ok: false, error: err.message, meta: errMeta };
-            }
-          }
-
-          if (!targetUrl) {
-            const msg = '불러올 웹 앱 URL을 먼저 입력하세요.';
-            const errMeta = saveSyncMeta({
-              lastErrorAt: new Date().toLocaleString('ko-KR'),
-              lastErrorMsg: msg
-            });
-            return { ok: false, error: msg, meta: errMeta };
-          }
-
-          const nextVer = Math.max(Number(meta.dataVersion || 1), 2);
-          const okMeta = saveSyncMeta({
-            sheetUrl: targetUrl,
-            dataVersion: nextVer,
-            lastSuccessAt: new Date().toLocaleString('ko-KR'),
-            lastErrorMsg: ''
-          });
-          return { ok: true, meta: okMeta };
-        }
-
-        return {
-          isGasWebApp,
-          getSyncMeta,
-          saveSyncMeta,
-          hydrateInitialUser,
-          syncSessionInfo,
-          exportToSheet,
-          importFromSheet
-        };
-      })();
-
-      /* ==========================================================
-         3. INITIAL DATA (CENTERS, HOLIDAYS, WAGE TABLE)
-         ========================================================== */
       const INITIAL_CENTERS = [
         { corp: 'CFS', region: '서울', name: '서울1', code: 'SEL1', temp: '상온' },
         { corp: 'CFS', region: '경기', name: '경기광주1', code: 'KKW1', temp: '상온' },
@@ -1890,7 +1385,7 @@
       ];
 
       /* ==========================================================
-         4. STATE & STORAGE HELPERS
+         3. STATE & LOCAL STORAGE HELPERS
          ========================================================== */
       const state = {
         view: 'main',
@@ -1903,8 +1398,8 @@
         settings: {
           annualLeaveDay: 15,
           centerDisplayMode: 'ko',
-          sheetUrl: '',
           googleClientId: '',
+          autoSyncOnSave: true,
           googleUser: null
         },
         wagesYearly: {},
@@ -1941,18 +1436,6 @@
 
         if (!state.wagesYearly[2026]) {
           state.wagesYearly[2026] = { cfsFc: 10390, cfsHub: 10630, cls: 10320 };
-        }
-
-        GasBridge.hydrateInitialUser();
-        const syncMeta = GasBridge.getSyncMeta();
-        if (syncMeta.sheetUrl && !state.settings.sheetUrl) {
-          state.settings.sheetUrl = syncMeta.sheetUrl;
-        }
-        if (syncMeta.email && !state.settings.googleUser) {
-          state.settings.googleUser = {
-            name: syncMeta.email.split('@')[0] || 'GAS 사용자',
-            email: syncMeta.email
-          };
         }
       }
 
@@ -2017,6 +1500,451 @@
         saveRecordsByYYMM(yymm, list);
       }
 
+      function clearAllLocalRecordPartitions() {
+        const keysToRemove = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(RECORD_PREFIX)) keysToRemove.push(k);
+        }
+        keysToRemove.forEach((k) => localStorage.removeItem(k));
+      }
+
+      /* ==========================================================
+         4. GOOGLE OAUTH TOKEN CLIENT & DRIVE appDataFolder ENGINE
+         ========================================================== */
+      const GoogleDriveCloud = (() => {
+        let gsiScriptPromise = null;
+        let cachedToken = '';
+        let tokenExpiresAt = 0;
+
+        function getClientId(overrideClientId) {
+          const explicit = String(overrideClientId || '').trim();
+          if (explicit) return explicit;
+          const fromSettings = (state.settings && state.settings.googleClientId)
+            ? String(state.settings.googleClientId).trim()
+            : '';
+          if (fromSettings) return fromSettings;
+          return DEFAULT_GOOGLE_CLIENT_ID;
+        }
+
+        function getSyncMeta() {
+          try {
+            const raw = localStorage.getItem(KEY_DRIVE_SYNC_META);
+            const parsed = raw ? JSON.parse(raw) : {};
+            return {
+              email: parsed.email || '',
+              name: parsed.name || '',
+              fileId: parsed.fileId || '',
+              dataVersion: Number(parsed.dataVersion || 1),
+              lastSuccessAt: parsed.lastSuccessAt || '',
+              lastErrorAt: parsed.lastErrorAt || '',
+              lastErrorMsg: parsed.lastErrorMsg || ''
+            };
+          } catch (err) {
+            return {
+              email: '',
+              name: '',
+              fileId: '',
+              dataVersion: 1,
+              lastSuccessAt: '',
+              lastErrorAt: '',
+              lastErrorMsg: ''
+            };
+          }
+        }
+
+        function saveSyncMeta(patch) {
+          const next = { ...getSyncMeta(), ...(patch || {}) };
+          localStorage.setItem(KEY_DRIVE_SYNC_META, JSON.stringify(next));
+          return next;
+        }
+
+        function clearToken() {
+          cachedToken = '';
+          tokenExpiresAt = 0;
+        }
+
+        function loadGisScript() {
+          if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+            return Promise.resolve(true);
+          }
+          if (gsiScriptPromise) return gsiScriptPromise;
+
+          gsiScriptPromise = new Promise((resolve, reject) => {
+            const existing = document.querySelector('script[data-gis-oauth2="true"]');
+            if (existing) {
+              existing.addEventListener('load', () => resolve(true));
+              existing.addEventListener('error', () => reject(new Error('Google OAuth 스크립트 로드에 실패했습니다.')));
+              return;
+            }
+            const script = document.createElement('script');
+            script.src = 'https://accounts.google.com/gsi/client';
+            script.async = true;
+            script.defer = true;
+            script.dataset.gisOauth2 = 'true';
+            script.onload = () => resolve(true);
+            script.onerror = () => reject(new Error('Google OAuth 스크립트를 불러올 수 없습니다.'));
+            document.head.appendChild(script);
+          }).catch((err) => {
+            gsiScriptPromise = null;
+            throw err;
+          });
+
+          return gsiScriptPromise;
+        }
+
+        async function requestAccessToken(options = {}) {
+          if (isInAppBrowser()) {
+            throw new Error(
+              '앱 내 브라우저(카카오톡 등)에서는 구글 로그인이 차단될 수 있습니다. Chrome 또는 삼성 인터넷 등 외부 브라우저로 열어주세요.'
+            );
+          }
+
+          const clientId = getClientId(options.clientId);
+          if (!clientId) {
+            throw new Error('Google OAuth 클라이언트 ID를 먼저 입력하세요.');
+          }
+
+          if (!options.forcePrompt && cachedToken && Date.now() < tokenExpiresAt - 15000) {
+            return cachedToken;
+          }
+
+          await loadGisScript();
+
+          return new Promise((resolve, reject) => {
+            try {
+              const tokenClient = window.google.accounts.oauth2.initTokenClient({
+                client_id: clientId,
+                scope: DRIVE_SCOPE,
+                prompt: options.forcePrompt ? 'consent' : '',
+                callback: (tokenResponse) => {
+                  if (!tokenResponse || tokenResponse.error) {
+                    const msg = (tokenResponse && tokenResponse.error_description)
+                      || (tokenResponse && tokenResponse.error)
+                      || '구글 인증이 취소되었거나 실패했습니다.';
+                    reject(new Error(msg));
+                    return;
+                  }
+                  cachedToken = tokenResponse.access_token;
+                  const expiresInSec = Number(tokenResponse.expires_in || 3600);
+                  tokenExpiresAt = Date.now() + expiresInSec * 1000;
+                  resolve(cachedToken);
+                },
+                error_callback: (err) => {
+                  reject(new Error((err && err.message) || '구글 OAuth 팝업을 열 수 없습니다.'));
+                }
+              });
+              tokenClient.requestAccessToken();
+            } catch (err) {
+              reject(err);
+            }
+          });
+        }
+
+        async function fetchGoogleProfile(accessToken) {
+          const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+            headers: { Authorization: `Bearer ${accessToken}` }
+          });
+          if (!res.ok) {
+            throw new Error('구글 사용자 프로필을 가져오지 못했습니다.');
+          }
+          const info = await res.json();
+          return {
+            email: info.email || '',
+            name: info.name || (info.email ? info.email.split('@')[0] : 'Google 사용자'),
+            sub: info.sub || ''
+          };
+        }
+
+        async function findAppDataFile(accessToken) {
+          const q = encodeURIComponent(`name = '${DRIVE_FILE_NAME}' and trashed = false`);
+          const url = `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name,modifiedTime)`;
+          const res = await fetch(url, {
+            headers: { Authorization: `Bearer ${accessToken}` }
+          });
+          if (!res.ok) {
+            throw new Error(`드라이브 파일 조회 실패 (HTTP ${res.status})`);
+          }
+          const json = await res.json();
+          return (Array.isArray(json.files) && json.files[0]) || null;
+        }
+
+        function buildPayloadDocument(userEmail) {
+          const recordsByMonth = {};
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith(RECORD_PREFIX)) {
+              try {
+                recordsByMonth[key.replace(RECORD_PREFIX, '')] = JSON.parse(localStorage.getItem(key));
+              } catch (err) {
+                // 무시
+              }
+            }
+          }
+          const meta = getSyncMeta();
+          const nextVersion = Number(meta.dataVersion || 1) + 1;
+          return {
+            app: 'CouWork',
+            storageMode: 'drive_appdata',
+            ownerEmail: userEmail || meta.email || '',
+            version: nextVersion,
+            updatedAt: new Date().toISOString(),
+            centers: state.centers,
+            settings: {
+              annualLeaveDay: state.settings.annualLeaveDay,
+              centerDisplayMode: state.settings.centerDisplayMode,
+              autoSyncOnSave: state.settings.autoSyncOnSave
+            },
+            wagesYearly: state.wagesYearly,
+            recordsByMonth
+          };
+        }
+
+        function applyCloudDocument(doc, profileEmail) {
+          if (!doc || typeof doc !== 'object') {
+            throw new Error('클라우드 데이터 형식이 올바르지 않습니다.');
+          }
+          if (Array.isArray(doc.centers)) {
+            state.centers = doc.centers;
+            saveCenters();
+          }
+          if (doc.wagesYearly && typeof doc.wagesYearly === 'object') {
+            state.wagesYearly = doc.wagesYearly;
+            saveWages();
+          }
+          if (doc.settings && typeof doc.settings === 'object') {
+            state.settings = {
+              ...state.settings,
+              annualLeaveDay: doc.settings.annualLeaveDay !== undefined ? doc.settings.annualLeaveDay : state.settings.annualLeaveDay,
+              centerDisplayMode: doc.settings.centerDisplayMode || state.settings.centerDisplayMode,
+              autoSyncOnSave: doc.settings.autoSyncOnSave !== undefined ? Boolean(doc.settings.autoSyncOnSave) : state.settings.autoSyncOnSave,
+              googleUser: {
+                name: (profileEmail || doc.ownerEmail || 'Google 사용자').split('@')[0],
+                email: profileEmail || doc.ownerEmail || ''
+              }
+            };
+            saveSettings();
+          }
+
+          clearAllLocalRecordPartitions();
+          if (doc.recordsByMonth && typeof doc.recordsByMonth === 'object') {
+            Object.entries(doc.recordsByMonth).forEach(([yymm, arr]) => {
+              if (Array.isArray(arr)) {
+                saveRecordsByYYMM(yymm, arr);
+              }
+            });
+          }
+        }
+
+        async function signInAndSync(options = {}) {
+          try {
+            if (options.clientId) {
+              state.settings.googleClientId = String(options.clientId).trim();
+              saveSettings();
+            }
+            const token = await requestAccessToken({
+              clientId: state.settings.googleClientId,
+              forcePrompt: Boolean(options.forcePrompt)
+            });
+            const profile = await fetchGoogleProfile(token);
+            if (!profile.email) {
+              throw new Error('구글 계정 이메일 정보를 확인할 수 없습니다.');
+            }
+
+            const prevMeta = getSyncMeta();
+            const isDifferentUser = prevMeta.email && prevMeta.email.toLowerCase() !== profile.email.toLowerCase();
+            if (isDifferentUser) {
+              clearAllLocalRecordPartitions();
+              state.centers = [...INITIAL_CENTERS];
+              saveCenters();
+            }
+
+            state.settings.googleUser = { name: profile.name, email: profile.email };
+            saveSettings();
+
+            const file = await findAppDataFile(token);
+            let version = Number(prevMeta.dataVersion || 1);
+            let fileId = (file && file.id) || '';
+
+            if (file && file.id) {
+              const contentRes = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`, {
+                headers: { Authorization: `Bearer ${token}` }
+              });
+              if (!contentRes.ok) {
+                throw new Error(`드라이브 데이터 읽기 실패 (HTTP ${contentRes.status})`);
+              }
+              const cloudDoc = await contentRes.json();
+              applyCloudDocument(cloudDoc, profile.email);
+              version = Number(cloudDoc.version || version);
+            } else {
+              const created = await pushToDrive(token, profile.email, null);
+              fileId = created.fileId;
+              version = created.version;
+            }
+
+            const meta = saveSyncMeta({
+              email: profile.email,
+              name: profile.name,
+              fileId,
+              dataVersion: version,
+              lastSuccessAt: new Date().toLocaleString('ko-KR'),
+              lastErrorMsg: ''
+            });
+
+            return { ok: true, profile, meta };
+          } catch (err) {
+            const errMsg = (err && err.message) || '구글 로그인 및 동기화에 실패했습니다.';
+            const meta = saveSyncMeta({
+              lastErrorAt: new Date().toLocaleString('ko-KR'),
+              lastErrorMsg: errMsg
+            });
+            return { ok: false, error: errMsg, meta };
+          }
+        }
+
+        async function pushToDrive(existingToken, explicitEmail, existingFileId) {
+          const token = existingToken || await requestAccessToken({ clientId: state.settings.googleClientId });
+          const meta = getSyncMeta();
+          const email = explicitEmail || (state.settings.googleUser && state.settings.googleUser.email) || meta.email;
+          if (!email) {
+            throw new Error('먼저 구글 로그인을 진행하세요.');
+          }
+
+          const file = existingFileId ? { id: existingFileId } : await findAppDataFile(token);
+          const doc = buildPayloadDocument(email);
+          const jsonText = JSON.stringify(doc);
+
+          let fileId = (file && file.id) || '';
+
+          if (fileId) {
+            const patchRes = await fetch(
+              `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media`,
+              {
+                method: 'PATCH',
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                  'Content-Type': 'application/json; charset=UTF-8'
+                },
+                body: jsonText
+              }
+            );
+            if (!patchRes.ok) {
+              throw new Error(`드라이브 저장 실패 (HTTP ${patchRes.status})`);
+            }
+          } else {
+            const boundary = 'couwork_boundary_' + Date.now();
+            const metadataPart = JSON.stringify({
+              name: DRIVE_FILE_NAME,
+              parents: ['appDataFolder']
+            });
+            const multipartBody =
+              `--${boundary}\r\n` +
+              `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+              `${metadataPart}\r\n` +
+              `--${boundary}\r\n` +
+              `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+              `${jsonText}\r\n` +
+              `--${boundary}--`;
+
+            const createRes = await fetch(
+              'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',
+              {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                  'Content-Type': `multipart/related; boundary=${boundary}`
+                },
+                body: multipartBody
+              }
+            );
+            if (!createRes.ok) {
+              throw new Error(`드라이브 파일 생성 실패 (HTTP ${createRes.status})`);
+            }
+            const createdJson = await createRes.json();
+            fileId = createdJson.id || '';
+          }
+
+          const savedMeta = saveSyncMeta({
+            email,
+            fileId,
+            dataVersion: doc.version,
+            lastSuccessAt: new Date().toLocaleString('ko-KR'),
+            lastErrorMsg: ''
+          });
+
+          return { ok: true, fileId, version: doc.version, meta: savedMeta };
+        }
+
+        async function exportData() {
+          try {
+            const result = await pushToDrive(null, null, null);
+            return result;
+          } catch (err) {
+            const errMsg = (err && err.message) || '드라이브 저장에 실패했습니다.';
+            const meta = saveSyncMeta({
+              lastErrorAt: new Date().toLocaleString('ko-KR'),
+              lastErrorMsg: errMsg
+            });
+            return { ok: false, error: errMsg, meta };
+          }
+        }
+
+        async function importData() {
+          try {
+            const token = await requestAccessToken({ clientId: state.settings.googleClientId });
+            const profile = await fetchGoogleProfile(token);
+            const file = await findAppDataFile(token);
+            if (!file || !file.id) {
+              throw new Error('드라이브 앱 폴더에 저장된 couwork_data.json 파일이 없습니다.');
+            }
+            const contentRes = await fetch(
+              `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`,
+              {
+                headers: { Authorization: `Bearer ${token}` }
+              }
+            );
+            if (!contentRes.ok) {
+              throw new Error(`드라이브 불러오기 실패 (HTTP ${contentRes.status})`);
+            }
+            const cloudDoc = await contentRes.json();
+            applyCloudDocument(cloudDoc, profile.email);
+            const version = Number(cloudDoc.version || 1);
+            const meta = saveSyncMeta({
+              email: profile.email,
+              name: profile.name,
+              fileId: file.id,
+              dataVersion: version,
+              lastSuccessAt: new Date().toLocaleString('ko-KR'),
+              lastErrorMsg: ''
+            });
+            return { ok: true, meta };
+          } catch (err) {
+            const errMsg = (err && err.message) || '드라이브 불러오기에 실패했습니다.';
+            const meta = saveSyncMeta({
+              lastErrorAt: new Date().toLocaleString('ko-KR'),
+              lastErrorMsg: errMsg
+            });
+            return { ok: false, error: errMsg, meta };
+          }
+        }
+
+        function disconnectLocalSession() {
+          clearToken();
+          state.settings.googleUser = null;
+          saveSettings();
+          localStorage.removeItem(KEY_DRIVE_SYNC_META);
+        }
+
+        return {
+          getClientId,
+          getSyncMeta,
+          signInAndSync,
+          exportData,
+          importData,
+          disconnectLocalSession
+        };
+      })();
+
       /* ==========================================================
          5. WAGE & CALCULATION ENGINE
          ========================================================== */
@@ -2075,6 +2003,67 @@
         if (centerType.startsWith('CLS')) return Number(yWages.cls) || 10320;
         if (proc === 'HUB') return Number(yWages.cfsHub) || 10630;
         return Number(yWages.cfsFc) || 10390;
+      }
+
+      function getSundayOfWeek(dateStr) {
+        const d = parseDateStr(dateStr);
+        const day = d.getDay();
+        const sun = new Date(d);
+        sun.setDate(d.getDate() - day);
+        return toDateStr(sun);
+      }
+
+      function estimateWeeklyHolidayForDate(dateStr, corp, currentShiftBasePlusExtra) {
+        const sunStr = getSundayOfWeek(dateStr);
+        const sunDate = parseDateStr(sunStr);
+        const weekDates = [];
+        for (let i = 0; i < 7; i++) {
+          const tmp = new Date(sunDate);
+          tmp.setDate(sunDate.getDate() + i);
+          weekDates.push(toDateStr(tmp));
+        }
+
+        const all = getAllRecords();
+        const map = new Map(all.map((r) => [r.date, r]));
+        map.set(dateStr, { ...(map.get(dateStr) || {}), date: dateStr, corp });
+
+        const corpShifts = weekDates
+          .map((dt) => map.get(dt))
+          .filter((r) => r && (r.corp || 'CFS') === corp);
+
+        if (corpShifts.length < 5) {
+          return { count: corpShifts.length, allowance: 0 };
+        }
+
+        const totalHrs = corpShifts.reduce((acc, r) => acc + (r.date === dateStr ? Number(document.getElementById('calcActualHours')?.textContent?.replace('시간', '')) || Number(r.actualHours) || 8 : Number(r.actualHours) || 8), 0);
+        const totalPay = corpShifts.reduce((acc, r) => acc + (r.date === dateStr ? currentShiftBasePlusExtra : (Number(r.basePay) || 0) + (Number(r.extraPay) || 0)), 0);
+        const avgDaily = totalPay / corpShifts.length;
+        const weeklyTotal = Math.round(avgDaily * (Math.min(totalHrs, 40) / 40));
+        return { count: corpShifts.length, allowance: Math.round(weeklyTotal / corpShifts.length) };
+      }
+
+      function estimateNetForSingleShift(dateStr, corp, grossPay, transport) {
+        const taxable = Math.max(0, grossPay - transport);
+        if (taxable <= 0) return grossPay;
+
+        const all = getAllRecords()
+          .filter((r) => (r.corp || 'CFS') === corp)
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        const idx = all.findIndex((r) => r.date === dateStr);
+        const dayIndex = idx >= 0 ? idx + 1 : all.length + 1;
+
+        if (dayIndex <= 7) {
+          const empIns = Math.round(taxable * 0.009);
+          const indIns = Math.round(taxable * 0.006);
+          return Math.max(0, grossPay - empIns - indIns);
+        }
+        if (dayIndex === 8 || dayIndex === 9) {
+          const workerShare = Math.round(35000);
+          return Math.max(0, grossPay - workerShare);
+        }
+        const fourMajorWorker = Math.round(taxable * 0.094);
+        return Math.max(0, grossPay - fourMajorWorker);
       }
 
       function calculateWorkDraft() {
@@ -2158,67 +2147,6 @@
         };
       }
 
-      function getSundayOfWeek(dateStr) {
-        const d = parseDateStr(dateStr);
-        const day = d.getDay();
-        const sun = new Date(d);
-        sun.setDate(d.getDate() - day);
-        return toDateStr(sun);
-      }
-
-      function estimateWeeklyHolidayForDate(dateStr, corp, currentShiftBasePlusExtra) {
-        const sunStr = getSundayOfWeek(dateStr);
-        const sunDate = parseDateStr(sunStr);
-        const weekDates = [];
-        for (let i = 0; i < 7; i++) {
-          const tmp = new Date(sunDate);
-          tmp.setDate(sunDate.getDate() + i);
-          weekDates.push(toDateStr(tmp));
-        }
-
-        const all = getAllRecords();
-        const map = new Map(all.map((r) => [r.date, r]));
-        map.set(dateStr, { ...(map.get(dateStr) || {}), date: dateStr, corp });
-
-        const corpShifts = weekDates
-          .map((dt) => map.get(dt))
-          .filter((r) => r && (r.corp || 'CFS') === corp);
-
-        if (corpShifts.length < 5) {
-          return { count: corpShifts.length, allowance: 0 };
-        }
-
-        const totalHrs = corpShifts.reduce((acc, r) => acc + (r.date === dateStr ? Number(document.getElementById('calcActualHours')?.textContent?.replace('시간', '')) || Number(r.actualHours) || 8 : Number(r.actualHours) || 8), 0);
-        const totalPay = corpShifts.reduce((acc, r) => acc + (r.date === dateStr ? currentShiftBasePlusExtra : (Number(r.basePay) || 0) + (Number(r.extraPay) || 0)), 0);
-        const avgDaily = totalPay / corpShifts.length;
-        const weeklyTotal = Math.round(avgDaily * (Math.min(totalHrs, 40) / 40));
-        return { count: corpShifts.length, allowance: Math.round(weeklyTotal / corpShifts.length) };
-      }
-
-      function estimateNetForSingleShift(dateStr, corp, grossPay, transport) {
-        const taxable = Math.max(0, grossPay - transport);
-        if (taxable <= 0) return grossPay;
-
-        const all = getAllRecords()
-          .filter((r) => (r.corp || 'CFS') === corp)
-          .sort((a, b) => a.date.localeCompare(b.date));
-
-        const idx = all.findIndex((r) => r.date === dateStr);
-        const dayIndex = idx >= 0 ? idx + 1 : all.length + 1;
-
-        if (dayIndex <= 7) {
-          const empIns = Math.round(taxable * 0.009);
-          const indIns = Math.round(taxable * 0.006);
-          return Math.max(0, grossPay - empIns - indIns);
-        }
-        if (dayIndex === 8 || dayIndex === 9) {
-          const workerShare = Math.round(35000);
-          return Math.max(0, grossPay - workerShare);
-        }
-        const fourMajorWorker = Math.round(taxable * 0.094);
-        return Math.max(0, grossPay - fourMajorWorker);
-      }
-
       function recalculateMonthNetAndWeekly(yymm) {
         const list = getRecordsByYYMM(yymm);
         if (!list.length) return;
@@ -2265,19 +2193,16 @@
       }
 
       /* ==========================================================
-         6. RENDERING: HEADER, CALENDAR, STATS, ANNUAL, SETTINGS
+         6. RENDERING
          ========================================================== */
       function renderGoogleBadge() {
         const btn = document.getElementById('btnGoogleLogin');
-        const syncMeta = GasBridge.getSyncMeta();
-        const activeUser = state.settings.googleUser || (syncMeta.email ? {
-          name: syncMeta.email.split('@')[0] || 'GAS 사용자',
-          email: syncMeta.email
-        } : null);
+        const syncMeta = GoogleDriveCloud.getSyncMeta();
+        const activeEmail = (state.settings.googleUser && state.settings.googleUser.email) || syncMeta.email || '';
 
-        if (activeUser && activeUser.email) {
+        if (activeEmail) {
           btn.classList.add('signed-in');
-          btn.textContent = `✓ ${activeUser.email}`;
+          btn.textContent = `✓ ${activeEmail}`;
         } else {
           btn.classList.remove('signed-in');
           btn.textContent = '구글 로그인';
@@ -2689,33 +2614,32 @@
         document.getElementById('wageCls').value = w.cls;
 
         document.getElementById('inputAnnualLeaveDay').value = state.settings.annualLeaveDay || '';
-        document.getElementById('inputGoogleClientId').value = state.settings.googleClientId || GoogleAuthBridge.getClientId() || '';
-        document.getElementById('inputSheetUrl').value = state.settings.sheetUrl || '';
+        document.getElementById('inputGoogleClientId').value = state.settings.googleClientId || GoogleDriveCloud.getClientId() || '';
+        document.getElementById('chkAutoSyncOnSave').checked = state.settings.autoSyncOnSave !== false;
 
         const mode = state.settings.centerDisplayMode || 'ko';
         document.getElementById('btnModeKo').classList.toggle('active', mode === 'ko');
         document.getElementById('btnModeEn').classList.toggle('active', mode === 'en');
 
-        const syncMeta = GasBridge.getSyncMeta();
-        const isGas = GasBridge.isGasWebApp();
-        const envBadge = document.getElementById('gasEnvBadge');
-        const envHint = document.getElementById('gasEnvHint');
-        if (isGas) {
+        const syncMeta = GoogleDriveCloud.getSyncMeta();
+        const activeEmail = (state.settings.googleUser && state.settings.googleUser.email) || syncMeta.email || '';
+
+        const envBadge = document.getElementById('cloudEnvBadge');
+        const envHint = document.getElementById('cloudEnvHint');
+        if (activeEmail) {
           envBadge.className = 'tag tag-fresh';
-          envBadge.textContent = 'GAS 웹 앱 연결됨';
-          envHint.textContent = syncMeta.email
-            ? `접속 계정: ${syncMeta.email} (사용자별 전용 시트 자동 연결)`
-            : 'Google Apps Script 웹 앱 세션이 활성화되었습니다.';
+          envBadge.textContent = 'Google Drive 연결됨';
+          envHint.textContent = `계정: ${activeEmail} · 앱 전용 폴더(${DRIVE_FILE_NAME})에 동기화됩니다.`;
         } else {
           envBadge.className = 'tag tag-warn';
-          envBadge.textContent = 'GAS 미연결 / 미리보기 모드';
-          envHint.textContent = '브라우저 미리보기에서는 가상 동기화 및 충돌 테스트를 실행할 수 있습니다.';
+          envBadge.textContent = '미로그인 / 로컬 캐시 모드';
+          envHint.textContent = '구글 로그인을 완료하면 다른 기기에서도 같은 계정으로 기록을 불러올 수 있습니다.';
         }
 
         document.getElementById('syncMetaBox').innerHTML = `
-          <div><strong>연결 계정:</strong> ${escapeHtml(syncMeta.email || (state.settings.googleUser && state.settings.googleUser.email) || '미연결')}</div>
-          <div><strong>개인 스프레드시트 ID:</strong> ${escapeHtml(syncMeta.sheetId || '-')}</div>
-          <div><strong>개인 스프레드시트 URL:</strong> ${syncMeta.sheetUrl ? `<a href="${escapeHtml(syncMeta.sheetUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary); text-decoration:underline;">${escapeHtml(syncMeta.sheetUrl)}</a>` : '-'}</div>
+          <div><strong>연결 계정:</strong> ${escapeHtml(activeEmail || '미연결')}</div>
+          <div><strong>저장 위치:</strong> Google Drive <code>appDataFolder / ${escapeHtml(DRIVE_FILE_NAME)}</code></div>
+          <div><strong>드라이브 파일 ID:</strong> <code>${escapeHtml(syncMeta.fileId || '-')}</code></div>
           <div><strong>데이터 버전:</strong> v${escapeHtml(syncMeta.dataVersion || 1)}</div>
           <div><strong>마지막 동기화 성공 시각:</strong> ${escapeHtml(syncMeta.lastSuccessAt || '-')}</div>
           <div><strong>마지막 동기화 실패 시각:</strong> ${escapeHtml(syncMeta.lastErrorAt || '-')}${syncMeta.lastErrorMsg ? ` (${escapeHtml(syncMeta.lastErrorMsg)})` : ''}</div>
@@ -2944,6 +2868,21 @@
         document.getElementById('centerSearchDropdown').classList.remove('open');
       }
 
+      async function autoSyncAfterMutationIfEnabled() {
+        if (state.settings.autoSyncOnSave === false) return;
+        const meta = GoogleDriveCloud.getSyncMeta();
+        const email = (state.settings.googleUser && state.settings.googleUser.email) || meta.email;
+        if (!email) return;
+
+        const res = await GoogleDriveCloud.exportData();
+        if (res.ok) {
+          if (state.view === 'settings') renderSettingsView();
+        } else {
+          if (state.view === 'settings') renderSettingsView();
+          showToast(`로컬 저장 완료 · 드라이브 자동 동기화 대기 (${res.error})`, 'error');
+        }
+      }
+
       /* ==========================================================
          8. NAVIGATION & EVENT BINDINGS
          ========================================================== */
@@ -2961,17 +2900,6 @@
         if (viewName === 'centers') renderCenterStats();
         if (viewName === 'annual') renderAnnualOverview();
         if (viewName === 'settings') renderSettingsView();
-      }
-
-      function openConflictModal(localVer, serverVer, message) {
-        document.getElementById('conflictLocalVer').textContent = `v${localVer}`;
-        document.getElementById('conflictServerVer').textContent = `v${serverVer}`;
-        document.getElementById('conflictMessage').textContent = message || '';
-        document.getElementById('conflictModalBackdrop').classList.add('open');
-      }
-
-      function closeConflictModal() {
-        document.getElementById('conflictModalBackdrop').classList.remove('open');
       }
 
       function bindEvents() {
@@ -3033,7 +2961,7 @@
           renderSettingsView();
         });
 
-        document.getElementById('btnSaveWages').addEventListener('click', () => {
+        document.getElementById('btnSaveWages').addEventListener('click', async () => {
           const sy = state.settingsYear;
           state.wagesYearly[sy] = {
             cfsFc: Math.max(0, Number(document.getElementById('wageCfsFc').value) || 0),
@@ -3042,25 +2970,34 @@
           };
           saveWages();
           showToast(`${sy}년 기준시급이 저장되었습니다.`, 'success');
+          await autoSyncAfterMutationIfEnabled();
         });
 
-        document.getElementById('btnSaveLeaveDay').addEventListener('click', () => {
+        document.getElementById('btnSaveLeaveDay').addEventListener('click', async () => {
           const raw = document.getElementById('inputAnnualLeaveDay').value;
           const dayVal = raw ? Math.min(31, Math.max(1, Number(raw))) : 0;
           state.settings.annualLeaveDay = dayVal;
           saveSettings();
           renderCalendar();
           showToast(dayVal ? `매월 ${dayVal}일이 만근연차수당 기준일로 저장되었습니다.` : '만근연차수당 기준일이 해제되었습니다.', 'success');
+          await autoSyncAfterMutationIfEnabled();
         });
 
         document.querySelectorAll('[data-display-mode]').forEach((btn) => {
-          btn.addEventListener('click', () => {
+          btn.addEventListener('click', async () => {
             state.settings.centerDisplayMode = btn.dataset.displayMode;
             saveSettings();
             renderSettingsView();
             renderCalendar();
             showToast('캘린더 센터 표시 방식이 변경되었습니다.', 'success');
+            await autoSyncAfterMutationIfEnabled();
           });
+        });
+
+        document.getElementById('chkAutoSyncOnSave').addEventListener('change', (e) => {
+          state.settings.autoSyncOnSave = Boolean(e.target.checked);
+          saveSettings();
+          showToast(state.settings.autoSyncOnSave ? '저장 시 드라이브 자동 동기화가 켜졌습니다.' : '저장 시 드라이브 자동 동기화가 꺼졌습니다.', 'success');
         });
 
         document.getElementById('btnCloseWorkModal').addEventListener('click', closeWorkModal);
@@ -3084,19 +3021,19 @@
           loadDateIntoWorkForm(nextStr);
         });
 
+        const searchInput = document.getElementById('workCenterSearch');
         ['workCenterType', 'workShift', 'workProcess'].forEach((id) => {
           document.getElementById(id).addEventListener('change', () => {
             if (id === 'workCenterType') {
-              document.getElementById('workCenterSearch').value = '';
-              document.getElementById('workCenterSearch').dataset.selectedCode = '';
-              document.getElementById('workCenterSearch').dataset.selectedName = '';
+              searchInput.value = '';
+              searchInput.dataset.selectedCode = '';
+              searchInput.dataset.selectedName = '';
             }
             applyDefaultTimesForSelection();
             calculateWorkDraft();
           });
         });
 
-        const searchInput = document.getElementById('workCenterSearch');
         searchInput.addEventListener('focus', () => renderCenterDropdown(searchInput.value));
         searchInput.addEventListener('input', () => {
           delete searchInput.dataset.selectedCode;
@@ -3168,7 +3105,7 @@
           state.netPayManuallyEdited = true;
         });
 
-        document.getElementById('btnSaveWork').addEventListener('click', () => {
+        document.getElementById('btnSaveWork').addEventListener('click', async () => {
           const dateStr = document.getElementById('workDate').value;
           if (!dateStr) {
             showToast('근무일을 선택하세요.', 'error');
@@ -3239,18 +3176,20 @@
           if (state.view === 'centers') renderCenterStats();
           if (state.view === 'annual') renderAnnualOverview();
           showToast(`${dateStr} 근무가 저장되었습니다.`, 'success');
+          await autoSyncAfterMutationIfEnabled();
         });
 
         document.getElementById('btnDeleteRecord').addEventListener('click', () => {
           const dateStr = document.getElementById('workDate').value;
           if (!dateStr) return;
-          openConfirm('기록 삭제', `${dateStr} 근무 기록을 삭제하시겠습니까?`, (yes) => {
+          openConfirm('기록 삭제', `${dateStr} 근무 기록을 삭제하시겠습니까?`, async (yes) => {
             if (yes) {
               deleteRecordByDate(dateStr);
               recalculateMonthNetAndWeekly(getYYMM(dateStr));
               closeWorkModal();
               renderCalendar();
               showToast('근무 기록이 삭제되었습니다.', 'success');
+              await autoSyncAfterMutationIfEnabled();
             }
           });
         });
@@ -3270,7 +3209,7 @@
         document.getElementById('btnCancelCenterModal').addEventListener('click', () => {
           document.getElementById('centerModalBackdrop').classList.remove('open');
         });
-        document.getElementById('btnSaveCenter').addEventListener('click', () => {
+        document.getElementById('btnSaveCenter').addEventListener('click', async () => {
           const corp = document.getElementById('ceCorp').value;
           const region = document.getElementById('ceRegion').value.trim() || '기타';
           const name = document.getElementById('ceName').value.trim();
@@ -3294,6 +3233,7 @@
           searchInput.dataset.selectedName = finalName;
           document.getElementById('centerModalBackdrop').classList.remove('open');
           showToast('센터 정보가 저장되었습니다.', 'success');
+          await autoSyncAfterMutationIfEnabled();
         });
 
         document.getElementById('btnConfirmNo').addEventListener('click', () => closeConfirm(false));
@@ -3334,7 +3274,7 @@
           const file = e.target.files && e.target.files[0];
           if (!file) return;
           const reader = new FileReader();
-          reader.onload = () => {
+          reader.onload = async () => {
             try {
               const data = JSON.parse(String(reader.result || ''));
               if (!data || typeof data !== 'object') throw new Error('잘못된 백업 형식');
@@ -3359,6 +3299,7 @@
               renderCalendar();
               renderSettingsView();
               showToast('백업 데이터를 불러왔습니다.', 'success');
+              await autoSyncAfterMutationIfEnabled();
             } catch (err) {
               showToast('백업 파일 오류: ' + err.message, 'error');
             }
@@ -3371,208 +3312,143 @@
           const clientIdInput = document.getElementById('inputGoogleClientId');
           if (clientIdInput) {
             state.settings.googleClientId = clientIdInput.value.trim();
+            saveSettings();
           }
-          const url = document.getElementById('inputSheetUrl').value.trim();
-          state.settings.sheetUrl = url;
-          saveSettings();
-          const res = await GasBridge.exportToSheet(url);
+          const res = await GoogleDriveCloud.exportData();
+          renderGoogleBadge();
+          renderSettingsView();
           if (res.ok) {
-            renderSettingsView();
-            showToast(`시트 내보내기 완료 (v${res.meta.dataVersion})`, 'success');
-          } else if (res.code === 'CONFLICT') {
-            renderSettingsView();
-            openConflictModal(res.meta.dataVersion, res.serverVersion || 2, res.error);
+            showToast(`드라이브 앱 폴더에 저장 완료 (v${res.meta.dataVersion})`, 'success');
           } else {
-            renderSettingsView();
-            showToast(res.error || '시트 내보내기에 실패했습니다.', 'error');
+            showToast(res.error || '드라이브 저장에 실패했습니다.', 'error');
           }
         });
 
         document.getElementById('btnImportSheet').addEventListener('click', async () => {
-          const url = document.getElementById('inputSheetUrl').value.trim();
-          state.settings.sheetUrl = url;
-          saveSettings();
-          const res = await GasBridge.importFromSheet(url);
-          if (res.ok) {
-            loadAllStorage();
-            renderGoogleBadge();
-            renderCalendar();
-            renderSettingsView();
-            showToast(`시트 불러오기 완료 (v${res.meta.dataVersion})`, 'success');
-          } else {
-            renderSettingsView();
-            showToast(res.error || '시트 불러오기에 실패했습니다.', 'error');
+          const clientIdInput = document.getElementById('inputGoogleClientId');
+          if (clientIdInput) {
+            state.settings.googleClientId = clientIdInput.value.trim();
+            saveSettings();
           }
-        });
-
-        document.getElementById('btnTestConflict').addEventListener('click', async () => {
-          const url = document.getElementById('inputSheetUrl').value.trim() || 'https://script.google.com/macros/s/demo/exec';
-          document.getElementById('inputSheetUrl').value = url;
-          state.settings.sheetUrl = url;
-          saveSettings();
-          const res = await GasBridge.exportToSheet(url, { simulateConflict: true });
+          const res = await GoogleDriveCloud.importData();
+          renderGoogleBadge();
+          renderCalendar();
+          if (state.view === 'centers') renderCenterStats();
+          if (state.view === 'annual') renderAnnualOverview();
           renderSettingsView();
-          if (res.code === 'CONFLICT') {
-            openConflictModal(res.meta.dataVersion, res.serverVersion || 2, res.error);
+          if (res.ok) {
+            showToast(`드라이브에서 데이터 불러오기 완료 (v${res.meta.dataVersion})`, 'success');
           } else {
-            showToast(res.error || '충돌 테스트가 완료되었습니다.', 'error');
+            showToast(res.error || '드라이브 불러오기에 실패했습니다.', 'error');
           }
         });
 
-        document.getElementById('btnCloseConflictModal').addEventListener('click', closeConflictModal);
-        document.getElementById('btnConflictCancel').addEventListener('click', closeConflictModal);
-        document.getElementById('btnConflictPull').addEventListener('click', async () => {
-          closeConflictModal();
-          const url = document.getElementById('inputSheetUrl').value.trim();
-          const res = await GasBridge.importFromSheet(url);
-          if (res.ok) {
-            loadAllStorage();
-            renderGoogleBadge();
-            renderCalendar();
-            renderSettingsView();
-            showToast('최신 시트 데이터를 불러왔습니다.', 'success');
-          } else {
-            renderSettingsView();
-            showToast(res.error || '불러오기 실패', 'error');
-          }
-        });
-        document.getElementById('btnConflictForce').addEventListener('click', async () => {
-          closeConflictModal();
-          const url = document.getElementById('inputSheetUrl').value.trim();
-          const res = await GasBridge.exportToSheet(url, { forceOverwrite: true });
-          if (res.ok) {
-            renderSettingsView();
-            showToast(`로컬 데이터로 강제 덮어쓰기 완료 (v${res.meta.dataVersion})`, 'success');
-          } else {
-            renderSettingsView();
-            showToast(res.error || '덮어쓰기 실패', 'error');
-          }
-        });
-
-        // Google Account Modal
+        // Google Account & Drive Modal
         const closeGoogle = () => document.getElementById('googleModalBackdrop').classList.remove('open');
         document.getElementById('btnCloseGoogleModal').addEventListener('click', closeGoogle);
+
         document.getElementById('btnGoogleLogin').addEventListener('click', () => {
           const body = document.getElementById('googleModalBody');
-          const syncMeta = GasBridge.getSyncMeta();
-          const isGas = GasBridge.isGasWebApp();
-          const activeUser = state.settings.googleUser || (syncMeta.email ? {
-            name: syncMeta.email.split('@')[0] || 'GAS 사용자',
-            email: syncMeta.email
-          } : null);
+          const syncMeta = GoogleDriveCloud.getSyncMeta();
+          const activeEmail = (state.settings.googleUser && state.settings.googleUser.email) || syncMeta.email || '';
+          const activeName = (state.settings.googleUser && state.settings.googleUser.name)
+            || syncMeta.name
+            || (activeEmail ? activeEmail.split('@')[0] : '');
 
-          if (isGas || activeUser) {
-            const displayEmail = (activeUser && activeUser.email) || syncMeta.email || 'GAS 계정 확인 중';
-            const displayName = (activeUser && activeUser.name) || (displayEmail.split('@')[0] || 'GAS 사용자');
+          if (activeEmail) {
             body.innerHTML = `
               <div style="text-align:left; padding:4px 0; display:grid; gap:8px;">
-                <div><strong>연결 상태:</strong> ${isGas ? 'GAS 웹 앱 세션 연결됨' : '로컬 계정 연결됨'}</div>
-                <div><strong>사용자:</strong> ${escapeHtml(displayName)}</div>
-                <div><strong>계정 이메일:</strong> ${escapeHtml(displayEmail)}</div>
-                <div><strong>스프레드시트 ID:</strong> <code>${escapeHtml(syncMeta.sheetId || '-')}</code></div>
-                <div><strong>스프레드시트:</strong> ${syncMeta.sheetUrl ? `<a href="${escapeHtml(syncMeta.sheetUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary); text-decoration:underline;">개인 시트 열기</a>` : '미생성'}</div>
+                <div><strong>연결 상태:</strong> Google Drive (appDataFolder) 연결됨</div>
+                <div><strong>사용자:</strong> ${escapeHtml(activeName)}</div>
+                <div><strong>계정 이메일:</strong> ${escapeHtml(activeEmail)}</div>
+                <div><strong>드라이브 파일:</strong> <code>${escapeHtml(DRIVE_FILE_NAME)}</code> (${syncMeta.fileId ? '생성됨' : '미생성'})</div>
                 <div><strong>데이터 버전:</strong> v${escapeHtml(syncMeta.dataVersion || 1)}</div>
+                <div><strong>마지막 동기화:</strong> ${escapeHtml(syncMeta.lastSuccessAt || '-')}</div>
                 <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
-                  <button type="button" class="btn btn-primary" id="btnRefreshGasSession" style="flex:1;">계정·시트 동기화</button>
-                  <button type="button" class="btn btn-outline" id="btnGoogleLogout">연결 해제</button>
+                  <button type="button" class="btn btn-primary" id="btnSyncNowFromModal" style="flex:1;">지금 불러오기·동기화</button>
+                  <button type="button" class="btn btn-outline" id="btnSwitchGoogleAccount">다른 계정 로그인</button>
+                  <button type="button" class="btn btn-danger" id="btnGoogleLogout">연결 해제</button>
                 </div>
               </div>
             `;
-            document.getElementById('btnRefreshGasSession').addEventListener('click', async () => {
-              const sheetInput = document.getElementById('inputSheetUrl');
-              const targetUrl = (sheetInput && sheetInput.value.trim()) || syncMeta.sheetUrl || '';
-              const res = await GasBridge.syncSessionInfo(targetUrl);
-              if (res.ok) {
-                if (res.meta.email) {
-                  state.settings.googleUser = {
-                    name: res.meta.email.split('@')[0] || 'GAS 사용자',
-                    email: res.meta.email
-                  };
-                }
-                if (res.meta.sheetUrl) {
-                  state.settings.sheetUrl = res.meta.sheetUrl;
-                  if (sheetInput) sheetInput.value = res.meta.sheetUrl;
-                }
-                saveSettings();
-                renderGoogleBadge();
-                if (state.view === 'settings') renderSettingsView();
-                closeGoogle();
-                showToast('GAS 계정 및 개인 스프레드시트 정보를 동기화했습니다.', 'success');
-              } else {
-                if (state.view === 'settings') renderSettingsView();
-                showToast(res.error || 'GAS 동기화에 실패했습니다.', 'error');
-              }
-            });
-            document.getElementById('btnGoogleLogout').addEventListener('click', () => {
-              state.settings.googleUser = null;
-              saveSettings();
+
+            document.getElementById('btnSyncNowFromModal').addEventListener('click', async () => {
+              const res = await GoogleDriveCloud.importData();
               renderGoogleBadge();
-              closeGoogle();
-              showToast('계정 표시가 해제되었습니다.', 'success');
-            });
-          } else {
-            const configuredClientId = GoogleAuthBridge.getClientId();
-            body.innerHTML = `
-              <div class="form-group">
-                <label class="form-label" for="gClientIdModal">Google OAuth 클라이언트 ID (GIS)</label>
-                <input type="text" id="gClientIdModal" class="form-control" value="${escapeHtml(configuredClientId)}" placeholder="1234567890-xxxx.apps.googleusercontent.com" />
-                <span class="card-sub">클라이언트 ID가 있으면 Google Identity Services 로그인을 실행하고, 비어 있으면 수동 계정 연결을 저장합니다.</span>
-              </div>
-              <button type="button" class="btn btn-primary" style="width:100%; margin-bottom:12px;" id="btnGisSignIn">Google 계정으로 로그인 (GIS)</button>
-              <div class="form-group">
-                <label class="form-label" for="gName">이름</label>
-                <input type="text" id="gName" class="form-control" placeholder="홍길동" />
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="gEmail">Google 이메일</label>
-                <input type="email" id="gEmail" class="form-control" placeholder="user@gmail.com" />
-              </div>
-              <button type="button" class="btn btn-outline" style="width:100%; margin-top:8px;" id="btnGoogleSubmit">계정 정보 직접 저장</button>
-            `;
-            const gisBtn = document.getElementById('btnGisSignIn');
-            if (gisBtn) {
-              gisBtn.addEventListener('click', async () => {
-                const inputEl = document.getElementById('gClientIdModal');
-                const cid = inputEl ? inputEl.value.trim() : '';
-                if (!cid) {
-                  showToast('먼저 Google OAuth 클라이언트 ID를 입력하세요.', 'error');
-                  return;
-                }
-                state.settings.googleClientId = cid;
-                saveSettings();
-                try {
-                  const res = await GoogleAuthBridge.signInWithGoogle(cid);
-                  if (res.ok && res.user && res.user.email) {
-                    state.settings.googleUser = {
-                      name: res.user.name,
-                      email: res.user.email
-                    };
-                    saveSettings();
-                    renderGoogleBadge();
-                    if (state.view === 'settings') renderSettingsView();
-                    closeGoogle();
-                    showToast(`${res.user.email} 계정으로 로그인되었습니다.`, 'success');
-                  }
-                } catch (err) {
-                  showToast(err && err.message ? err.message : 'Google 로그인에 실패했습니다.', 'error');
-                }
-              });
-            }
-            document.getElementById('btnGoogleSubmit').addEventListener('click', () => {
-              const inputEl = document.getElementById('gClientIdModal');
-              if (inputEl) {
-                state.settings.googleClientId = inputEl.value.trim();
+              renderCalendar();
+              if (state.view === 'centers') renderCenterStats();
+              if (state.view === 'annual') renderAnnualOverview();
+              if (state.view === 'settings') renderSettingsView();
+              if (res.ok) {
+                closeGoogle();
+                showToast('구글 드라이브에서 최신 데이터를 불러왔습니다.', 'success');
+              } else {
+                showToast(res.error || '동기화에 실패했습니다.', 'error');
               }
-              const name = document.getElementById('gName').value.trim() || '쿠워크 사용자';
-              const email = document.getElementById('gEmail').value.trim() || 'couwork@gmail.com';
-              state.settings.googleUser = { name, email };
-              saveSettings();
+            });
+
+            document.getElementById('btnSwitchGoogleAccount').addEventListener('click', async () => {
+              const res = await GoogleDriveCloud.signInAndSync({ forcePrompt: true });
+              renderGoogleBadge();
+              renderCalendar();
+              if (state.view === 'centers') renderCenterStats();
+              if (state.view === 'annual') renderAnnualOverview();
+              if (state.view === 'settings') renderSettingsView();
+              if (res.ok) {
+                closeGoogle();
+                showToast(`${res.profile.email} 계정으로 전환 및 동기화되었습니다.`, 'success');
+              } else {
+                showToast(res.error || '계정 전환에 실패했습니다.', 'error');
+              }
+            });
+
+            document.getElementById('btnGoogleLogout').addEventListener('click', () => {
+              GoogleDriveCloud.disconnectLocalSession();
               renderGoogleBadge();
               if (state.view === 'settings') renderSettingsView();
               closeGoogle();
-              showToast('구글 계정이 연결되었습니다.', 'success');
+              showToast('구글 계정 연결이 해제되었습니다.', 'success');
+            });
+          } else {
+            const configuredClientId = GoogleDriveCloud.getClientId();
+            const inAppWarnHtml = isInAppBrowser()
+              ? `<div class="wage-warn-box show">현재 앱 내 브라우저로 접속되었습니다. 구글 로그인이 막힐 수 있으니 Chrome이나 삼성 인터넷으로 열어주세요.</div>`
+              : '';
+
+            body.innerHTML = `
+              ${inAppWarnHtml}
+              <p class="card-sub" style="margin-bottom:10px;">
+                구글 계정으로 로그인하면 스프레드시트 없이 Google Drive의 앱 전용 폴더(<code>appDataFolder</code>)에 기록이 저장되며, 다른 기기에서도 같은 계정으로 불러올 수 있습니다.
+              </p>
+              <div class="form-group">
+                <label class="form-label" for="gClientIdModal">Google OAuth 클라이언트 ID</label>
+                <input type="text" id="gClientIdModal" class="form-control" value="${escapeHtml(configuredClientId)}" placeholder="1234567890-xxxx.apps.googleusercontent.com" />
+              </div>
+              <button type="button" class="btn btn-primary" style="width:100%;" id="btnOauthDriveSignIn">Google 계정으로 로그인 및 데이터 불러오기</button>
+            `;
+
+            document.getElementById('btnOauthDriveSignIn').addEventListener('click', async () => {
+              const inputEl = document.getElementById('gClientIdModal');
+              const cid = inputEl ? inputEl.value.trim() : '';
+              if (!cid) {
+                showToast('Google OAuth 클라이언트 ID를 입력하세요.', 'error');
+                return;
+              }
+              const res = await GoogleDriveCloud.signInAndSync({ clientId: cid, forcePrompt: false });
+              renderGoogleBadge();
+              renderCalendar();
+              if (state.view === 'centers') renderCenterStats();
+              if (state.view === 'annual') renderAnnualOverview();
+              if (state.view === 'settings') renderSettingsView();
+              if (res.ok) {
+                closeGoogle();
+                showToast(`${res.profile.email} 로그인 및 드라이브 동기화 완료`, 'success');
+              } else {
+                showToast(res.error || '구글 로그인에 실패했습니다.', 'error');
+              }
             });
           }
+
           document.getElementById('googleModalBackdrop').classList.add('open');
         });
       }
@@ -3585,24 +3461,6 @@
         renderGoogleBadge();
         bindEvents();
         renderCalendar();
-        if (GasBridge.isGasWebApp() && typeof google !== 'undefined' && google.script && typeof google.script.run === 'function') {
-          GasBridge.syncSessionInfo(state.settings.sheetUrl).then((res) => {
-            if (res.ok) {
-              if (res.meta.email) {
-                state.settings.googleUser = {
-                  name: res.meta.email.split('@')[0] || 'GAS 사용자',
-                  email: res.meta.email
-                };
-              }
-              if (res.meta.sheetUrl) {
-                state.settings.sheetUrl = res.meta.sheetUrl;
-              }
-              saveSettings();
-              renderGoogleBadge();
-              if (state.view === 'settings') renderSettingsView();
-            }
-          });
-        }
       }
 
       if (document.readyState === 'loading') {
