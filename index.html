@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.57 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.58 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -239,7 +239,7 @@
     .calendar-table {
       width: 100%;
       border-collapse: separate;
-      border-spacing: 6px;
+      border-spacing: 8px 10px;
       table-layout: fixed;
     }
     .calendar-table th {
@@ -256,10 +256,10 @@
       vertical-align: top;
       background: #fff;
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 6px;
-      min-height: 88px;
-      height: 92px;
+      border-radius: 12px;
+      padding: 9px 8px;
+      min-height: 106px;
+      height: auto;
       cursor: pointer;
       transition: all 0.14s ease;
       position: relative;
@@ -304,11 +304,15 @@
     .cal-entry {
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      padding: 4px 5px;
-      border-radius: 6px;
+      gap: 3px;
+      padding: 7px 8px;
+      border-radius: 8px;
       background: var(--cfs-bg);
       color: var(--cfs-text);
+      margin-bottom: 6px;
+    }
+    .cal-entry:last-child {
+      margin-bottom: 0;
     }
     .cal-entry.cls { background: var(--cls-bg); color: var(--cls-text); }
     .cal-entry.warn { background: var(--warning-soft); color: var(--warning); border: 1px solid #fde68a; }
@@ -320,8 +324,8 @@
     .week-summary-cell {
       background: #f1f5f9;
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
+      border-radius: 12px;
+      padding: 12px 14px;
       font-size: 12px;
     }
     .week-summary-flex {
@@ -743,19 +747,19 @@
 
 
     .cal-cell.has-extra-shifts {
-      min-height: 132px;
+      min-height: 164px;
       height: auto;
-      padding: 7px 6px;
+      padding: 10px 8px;
+      background: #fffdf5;
     }
     .cal-cell.has-extra-shifts .cal-entry {
-      padding: 6px 7px;
-      gap: 3px;
+      padding: 8px 9px;
+      gap: 4px;
     }
     .cal-entry + .cal-entry {
-      margin-top: 8px;
-      border-top: 1px dashed rgba(15, 23, 42, 0.18);
-      padding-top: 7px;
-      box-shadow: 0 -4px 0 -3px rgba(15, 23, 42, 0.04);
+      margin-top: 12px;
+      border-top: 2px dashed rgba(15, 23, 42, 0.22);
+      padding-top: 10px;
     }
     .extra-shifts-box {
       margin-top: 12px;
@@ -840,7 +844,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.57</span>
+        <span class="brand-ver" id="appVersionBadge">v1.58</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -919,7 +923,7 @@
         <ul>
           <li>사원님들 개인 데이터는 개인 구글 계정및 로컬(사용PC, Mobile 기기)에 저장되며, 본인이외에는 열람할 수 없습니다.</li>
           <li>couwork는 개발목업이며, 데이터 보존을 책임지지않습니다.</li>
-          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-18 23:00 KST</span></li>
+          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-18 23:10 KST</span></li>
         </ul>
       </footer>
     </section>
@@ -938,6 +942,16 @@
           <button type="button" class="tab-btn" data-center-tab="inactive">비활성센터 (90일 초과)</button>
         </div>
         <div id="centerStatsList"></div>
+      </div>
+
+      <div class="card" id="processStatsCard">
+        <div class="card-header">
+          <div>
+            <div class="card-title">공정별 통계</div>
+            <div class="card-sub">IB · OB · HUB · QC · ICQA · AR 기준 근무일수 및 비중입니다. 항목을 클릭하면 확정 근무 이력이 펼쳐집니다.</div>
+          </div>
+        </div>
+        <div id="processStatsList"></div>
       </div>
     </section>
 
@@ -1062,7 +1076,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v1.57')
+      .setTitle('CouWork v1.58')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1685,7 +1699,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.57';
+      const APP_VERSION = '1.58';
 
       function escapeHtml(str) {
         if (str === null || str === undefined) return '';
@@ -2975,6 +2989,71 @@ function apiPushAll(payload) {
           `;
         }).join('');
         container.querySelectorAll('[data-acc-toggle]').forEach((btn) => btn.addEventListener('click', () => btn.parentElement.classList.toggle('open')));
+        renderProcessStats(allRecords);
+      }
+
+      function renderProcessStats(allRecordsInput) {
+        const container = document.getElementById('processStatsList');
+        if (!container) return;
+        const allRecords = Array.isArray(allRecordsInput) ? allRecordsInput : getAllRecords();
+        const ORDER = ['IB', 'OB', 'HUB', 'QC', 'ICQA', 'AR'];
+        const grouped = new Map(ORDER.map((p) => [p, []]));
+
+        allRecords.forEach((r) => {
+          const extras = Array.isArray(r.extraShifts) ? r.extraShifts : [];
+          const shifts = [r, ...extras];
+          shifts.forEach((sh) => {
+            const rawProc = String((sh && sh.process) || r.process || '').trim().toUpperCase();
+            const proc = ORDER.includes(rawProc) ? rawProc : (rawProc === 'AUTO' ? 'OB' : null);
+            if (!proc) return;
+            grouped.get(proc).push({
+              date: r.date,
+              centerLabel: formatCenterLabel({ ...r, ...sh }),
+              corp: sh.corp || r.corp || 'CFS',
+              shift: sh.shift || r.shift || '-',
+              detail: sh.detail || r.detail || '-',
+              actualHours: Number(sh.actualHours || r.actualHours || 0),
+              grossPay: Number(sh.grossPay || r.grossPay || 0),
+              isExtra: sh !== r
+            });
+          });
+        });
+
+        const totalCount = Math.max(1, ORDER.reduce((s, p) => s + grouped.get(p).length, 0));
+
+        container.innerHTML = ORDER.map((proc) => {
+          const list = grouped.get(proc).sort((a, b) => b.date.localeCompare(a.date));
+          const days = list.length;
+          const pct = Math.round((days / totalCount) * 100);
+          const procLabel = PROCESS_LABEL_KO[proc] || proc;
+          const rowsHtml = list.length
+            ? list.map((item) => `<tr><td>${escapeHtml(item.date)}${item.isExtra ? ' <span class="tag tag-warn">추가</span>' : ''}</td><td>${escapeHtml(item.centerLabel)} (${escapeHtml(item.corp)})</td><td>${escapeHtml(item.shift)}</td><td>${escapeHtml(item.detail)}</td><td>${item.actualHours.toFixed(1)}h</td><td>${formatWon(item.grossPay)}</td></tr>`).join('')
+            : '<tr><td colspan="6" class="empty-state">확정된 근무 이력이 없습니다.</td></tr>';
+          return `
+            <div class="accordion-item">
+              <button type="button" class="accordion-header" data-proc-toggle>
+                <div class="acc-title">
+                  <span class="tag tag-cfs">${escapeHtml(proc)}</span>
+                  <span>${escapeHtml(proc)} (${escapeHtml(procLabel)}) · ${days}일 (${pct}%)</span>
+                </div>
+                <div class="acc-meta">
+                  <span>이력 보기</span>
+                  <span class="acc-chevron">▼</span>
+                </div>
+              </button>
+              <div class="accordion-body">
+                <table class="shift-table">
+                  <thead><tr><th>근무일</th><th>센터</th><th>근무조</th><th>세부공정</th><th>시간</th><th>세전</th></tr></thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        container.querySelectorAll('[data-proc-toggle]').forEach((btn) => {
+          btn.addEventListener('click', () => btn.parentElement.classList.toggle('open'));
+        });
       }
 
       function renderAnnualOverview() {
