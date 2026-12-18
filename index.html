@@ -917,7 +917,7 @@
         <ul>
           <li>사원님들 개인 데이터는 개인 구글 계정및 로컬(사용PC, Mobile 기기)에 저장되며, 본인이외에는 열람할 수 없습니다.</li>
           <li>couwork는 개발목업이며, 데이터 보존을 책임지지않습니다.</li>
-          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-18 20:34 KST</span></li>
+          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-18 20:41 KST</span></li>
         </ul>
       </footer>
     </section>
@@ -1384,7 +1384,10 @@ function apiPushAll(payload) {
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label class="form-label" for="ceExistingSelect">기존 센터 선택 (수정/삭제용)</label>
+          <label class="form-label" for="ceExistingSelect">
+            <span>기존 센터 선택 (수정/삭제용)</span>
+            <button type="button" class="btn btn-outline btn-sm" id="btnNewCenterMode" style="padding:2px 8px; font-size:11px;">+ 새 센터 추가</button>
+          </label>
           <select id="ceExistingSelect" class="form-control">
             <option value="">-- 새 센터 추가 --</option>
           </select>
@@ -3941,14 +3944,33 @@ function apiPushAll(payload) {
           } else { sel.value = ''; delBtn.style.display = 'none'; }
         }
 
-        document.getElementById('ceExistingSelect').addEventListener('change', (e) => { if (!e.target.value) document.getElementById('btnDeleteCenter').style.display = 'none'; else populateCenterSelect(e.target.value); });
+        function resetToNewCenterForm() {
+          const sel = document.getElementById('ceExistingSelect');
+          sel.value = '';
+          document.getElementById('btnDeleteCenter').style.display = 'none';
+          document.getElementById('ceCorp').value = 'CFS';
+          document.getElementById('ceRegion').value = '경기';
+          document.getElementById('ceName').value = '';
+          document.getElementById('ceCode').value = '';
+          document.getElementById('ceTemp').value = '상온';
+          document.getElementById('ceName').focus();
+        }
+        document.getElementById('btnNewCenterMode').addEventListener('click', () => {
+          resetToNewCenterForm();
+          showToast('새 센터 입력 모드로 전환되었습니다.', 'success');
+        });
+        document.getElementById('ceExistingSelect').addEventListener('change', (e) => { if (!e.target.value) resetToNewCenterForm(); else populateCenterSelect(e.target.value); });
         document.getElementById('btnOpenCenterModal').addEventListener('click', () => {
           const typeVal = document.getElementById('workCenterType').value;
           const curCode = (searchInput.dataset.selectedCode || '').toUpperCase();
+          const exists = state.centers.some((c) => (c.code || '').toUpperCase() === curCode);
           document.getElementById('ceCorp').value = typeVal.startsWith('CLS') ? 'CLS' : 'CFS';
-          document.getElementById('ceRegion').value = '경기'; document.getElementById('ceName').value = searchInput.dataset.selectedName || '';
-          document.getElementById('ceCode').value = curCode; document.getElementById('ceTemp').value = ALLOWED_CENTER_TYPES.includes(typeVal) ? typeVal : '상온';
-          populateCenterSelect(curCode); document.getElementById('centerModalBackdrop').classList.add('open');
+          document.getElementById('ceRegion').value = '경기';
+          document.getElementById('ceName').value = exists ? (searchInput.dataset.selectedName || '') : '';
+          document.getElementById('ceCode').value = exists ? curCode : '';
+          document.getElementById('ceTemp').value = ALLOWED_CENTER_TYPES.includes(typeVal) ? typeVal : '상온';
+          populateCenterSelect(exists ? curCode : '');
+          document.getElementById('centerModalBackdrop').classList.add('open');
         });
         document.getElementById('btnDeleteCenter').addEventListener('click', () => {
           const code = (document.getElementById('ceExistingSelect').value || document.getElementById('ceCode').value || '').trim().toUpperCase();
