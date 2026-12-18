@@ -1,9 +1,430 @@
+
+Gemini
+새 채팅
+라이브러리
+이미지
+예약
+맞춤설정
+
+더보기
+구글 로그인 연동 가이드
+근무 일정 텍스트 변환
+도메인 연결 방법
+카타라 저지대 프로젝트 실현 가능성
+영수증 기억 대기
+노트북 스펙 성능 분석
+한국 e심 사용 불편사항
+이란 전쟁 장기화 원인
+산불 시뮬레이션 정답 풀이
+더스트나 100 활용성
+카리나·원이 혼동 분석
+CouWork 기획서 명세
+AbyssVideoDownloader 사용법 안내
+위험성평가 실시 주체
+스마트 가계부 웹앱
+AI 도입 회의록 초안
+맞춤형 스킬 생성
+2027년 20대 신사업 보고서
+주행성 물고기의 생존 전략
+크랜베리 베이글 샌드위치
+애플TV 세대별 비교
+해외 결제금액 원화 안분 계산
+쿠팡 급여 세후 계산식 작성법
+막걸리 용량 대비 가격 비교
+대신농예 지원사업 월별 로드맵 PPT
+양주 CLS센터 3D 투시도 수정 요구
+알리익스프레스 세관 통관 보류 대처법
+삭제된 크롬 확장프로그램 확인 방법
+차량중량 1.4톤인 대표 차종
+결제 금액 원화 환산 계산
+모종삽 파손 원인과 선택법
+아이플레이 60 mini vs 80 mini Turbo 스펙 비교
+모니터 발열 원인과 해결법
+녹조 오염수, 가정용 정수기 정수 가능할까?
+텍스트 추출 결과
+라이젠 7500F vs 9800X3D 성능 비교
+제부도해상케이블카 추천
+제부도 인근 오전 추천 여행지
+DJI 스탠다드 콤보와 브이로그 콤보 차이
+차와 반려동물의 놀라운 공통점
+멀미약 종류별 가격 안내
+중국 대중교통 소음의 문화적 배경
+올해와 작년의 할로윈 날짜
+복용 약물의 용도 및 효과
+의미 불명인 대화 해석 요청
+사위와 장모 관계의 현실적 실태
+수납장 설계 변경 논의
+시대별 어린이의 자동차 그림 변화
+대화 종료
+Gemini와의 대화
+이걸 구글 로그인 되도록 하려면 어떻게 해야할까? 나든 타인이든 기기를 바꿔서든
+
+첨부된 couwork_ver.1.17.html 파일에는 이미 Google Identity Services(GIS) 및 Google Apps Script(GasBridge) 연동 코드가 상당 부분 들어가 있지만, "나든 타인이든 기기를 바꿔서든" 실제 구글 로그인과 사용자별 클라우드(스프레드시트/데이터) 연동이 끊김 없이 되게 하려면 구조와 설정을 확실히 정리해야 합니다.   
+couwork_ver.1.17.html
+
+1. 현재 코드(couwork_ver.1.17.html)의 핵심 구조와 한계점
+GIS 로그인은 "클라이언트 인증(ID 토큰)"까지만 수행
+
+GoogleAuthBridge.signInWithGoogle()은 Google ID 토큰을 디코딩해 name, email, sub를 꺼낸 뒤 state.settings.googleUser에 저장합니다.
+
+하지만 이 상태만으로는 타 기기에서 접속했을 때 그 사용자의 근무 기록이 자동으로 따라오지 않습니다. 실제 데이터가 localStorage에 저장되고 GasBridge의 apiPushAll / apiPullAll은 google.script.run이 존재하는 GAS 웹 앱 환경일 때만 실제 서버와 통신합니다.
+
+프론트엔드(localStorage)에 데이터가 묶여 있음
+
+couwork_centers, couwork_settings, couwork_wages_yearly, couwork_records_*가 브라우저 localStorage에 저장되므로, 기기를 바꾸거나 브라우저를 초기화하면 데이터가 비게 됩니다.
+
+OAuth Origin / iframe 제약
+
+GIS 로그인은 Google Cloud Console의 승인된 자바스크립트 원본(Authorized JavaScript origins)에 실제 접속 도메인(예: [https://couwork.github.io](https://couwork.github.io) 또는 GAS 웹 앱 도메인)이 등록되어 있어야 정상 동작하며, 일부 샌드박스 iframe 환경에서는 프롬프트가 차단될 수 있습니다.
+
+
+couwork_ver.1.17.html
+2. "나든 타인이든 기기 변경 시에도 구글 로그인 + 데이터 연동"을 구현하는 방법
+목적에 따라 가장 현실적인 두 가지 아키텍처 중 하나를 선택하면 됩니다.
+
+방법 A: Google Apps Script(GAS) 웹 앱 + 사용자별 스프레드시트/시트 탭 분리 (추천 · 무료/무서버)
+현재 파일에 apiGetSessionInfo, apiPushAll, apiPullAll, window.__INITIAL_USER__ 훅이 이미 맞춰져 있으므로 이 방식이 가장 자연스럽습니다.   
+couwork_ver.1.17.html
+
+동작 방식
+
+GAS 프로젝트(doGet(e))에서 Session.getActiveUser().getEmail()로 접속한 구글 계정을 식별합니다.
+
+PropertiesService.getUserProperties() 또는 마스터 시트(이메일별 sheetId 또는 시트 탭 매핑)를 사용해 사용자(email)별 전용 스프레드시트(또는 사용자별 시트)를 생성/조회합니다.
+
+HTML 템플릿(HtmlService.createTemplateFromFile(...))에서 window.__INITIAL_USER__에 { email, sheetId, sheetUrl }를 주입해 렌더링합니다.   
+couwork_ver.1.17.html
+
+로그인/기기를 바꾸면 해당 구글 계정으로 GAS 웹 앱에 접속해 apiPullAll을 호출함으로써 어느 기기에서든(본인이든 타인이든) 자기 계정 데이터만 불러오고 저장할 수 있습니다.   
+couwork_ver.1.17.html
+
+방법 B: 정적 호스팅(GitHub Pages 등) + Google OAuth 2.0 Token Client + Google Drive/Sheets API 직접 호출
+정적 HTML만 호스팅하면서 백엔드(GAS 서버 함수) 없이 브라우저에서 바로 사용자 계정의 구글 드라이브/시트에 저장하려면 GIS의 initTokenClient (OAuth 2.0 Access Token) 를 써야 합니다.
+
+동작 방식
+
+현재 코드의 google.accounts.id(ID 토큰 위주) 대신, google.accounts.oauth2.initTokenClient로 [https://www.googleapis.com/auth/drive.file](https://www.googleapis.com/auth/drive.file) 또는 spreadsheets 스코프의 액세스 토큰을 발급받습니다.
+
+사용자가 어떤 기기에서든 구글 로그인을 하면, 해당 계정의 Google Drive에서 CouWork 전용 앱 데이터 파일(또는 스프레드시트)을 검색해 없으면 생성하고 있으면 apiPullAll과 동일한 파티션 JSON을 읽고 씁니다.   
+couwork_ver.1.17.html
+
+주의할 점: 타인도 쓸 수 있게 배포하려면 Google Cloud Console에서 OAuth 동의 화면을 외부(External)로 구성하고, 필요한 스코프 검증(민감/제한 스코프 여부) 및 테스트 사용자/게시 상태를 관리해야 합니다.
+
+3. 적용 절차 (<Steps>)
+1
+연동 방식 확정 및 OAuth Origin 등록
+10분
+GAS 웹 앱 호스팅을 쓸지(방법 A), GitHub Pages 등 정적 호스팅 + Drive/Sheets API를 쓸지(방법 B) 결정합니다. Google Cloud Console의 승인된 자바스크립트 원본에 실제 서비스가 열리는 Origin(프로토콜 + 도메인 + 포트)을 정확히 등록합니다.
+Verification: 실제 서비스 URL로 접속했을 때 브라우저 콘솔에 The given origin is not allowed for the given client ID 오류가 뜨지 않습니다.
+
+2
+계정별 저장소(사용자 식별 키) 분리
+15분
+기기를 바꿀 때 다른 사용자 데이터와 섞이지 않도록 couwork_gas_sync_meta나 로컬 저장소 키를 사용자 이메일(email) 기준으로 관리하거나, 로그인/계정 전환 시 이전 계정의 로컬 작업 데이터가 남지 않도록 초기화/분리 로직을 둡니다.
+Verification: A 계정으로 로그인해 근무를 입력한 뒤 B 계정으로 전환하거나 새 브라우저에서 A 계정으로 로그인했을 때 A 계정의 데이터만 정확히 조회됩니다.
+
+3
+로그인 직후 자동 불러오기(Pull) 및 저장 시 동기화 연결
+15분
+로그인 성공 직후 클라우드(GAS 또는 Drive/Sheets)에서 최신 파티션(couwork_centers, couwork_settings, couwork_wages_yearly, couwork_records_*)을 불러와 localStorage에 반영하고 화면을 갱신하도록 연결합니다.
+Verification: 다른 기기에서 근무 기록을 저장한 뒤 기존 기기에서 로그인/불러오기를 실행했을 때 캘린더와 통계에 새 기록이 반영됩니다.
+
+4. 실무 관점 체크포인트
+다중 사용자(타인 사용) 허용 시 주의점: 여러 사람이 각자 구글 계정으로 접속해 쓰게 하려면 "공용 시트 URL 하나"에 모두 덮어쓰는 구조가 아니라 계정별 개별 시트/파일 또는 user_email 키 분리가 필수입니다. 그렇지 않으면 사용자 간 데이터가 섞이거나 충돌(CONFLICT)이 빈번하게 발생합니다.
+
+오프라인/일시적 네트워크 오류 대비: 일용직 근무 입력 특성상 이동 중이나 통신이 불안정한 환경에서도 입력이 유실되지 않도록 로컬 저장 우선 + 동기화 상태(lastSuccessAt, lastErrorMsg, dataVersion) 표시 구조는 그대로 유지하는 것이 좋습니다.
+
+
+couwork_ver.1.17.html
+현재 GAS 웹 앱(google.script.run) 기반으로 구축 중이신지, 아니면 GitHub Pages 같은 정적 웹 호스팅(GIS/OAuth 직접 호출) 기반으로 가져가려 하시는지 알려주시면 그에 맞춰 필요한 코드(GAS 서버 측 Code.gs 또는 GIS Token Client 연동 코드)를 바로 작성해 드릴 수 있습니다.
+
+GitHub Pages 같은 정적 웹 호스팅(GIS/OAuth 직접 호출) 기반으로 가져가려 하는데, 원래 로그인 하나 붙이기가 이렇게 힘든거였어?
+
+원래 정적 호스팅(GitHub Pages 등)에서 서버 없이 구글 로그인 + 타 기기/타인 데이터 동기화까지 붙이려고 하면 체감 난이도가 확 올라갑니다. "로그인 버튼 하나 띄우는 것" 자체는 금방 되지만, 정적 웹에서는 백엔드 세션이 없기 때문에 인증·권한·동의 화면·데이터 저장소를 프론트엔드와 구글 콘솔 쪽에서 전부 맞춰줘야 하기 때문입니다.
+
+1. 왜 정적 웹(GIS/OAuth 직접 호출)에서 유독 번거로운가
+인증("누구인가")과 클라우드 데이터 접근("내 시트/파일을 읽고 쓸 권한")이 별개
+
+GIS(google.accounts.id)로 로그인해도 사용자 신원(이메일·프로필)만 확인될 뿐, 구글 드라이브나 스프레드시트 데이터를 읽고 쓰려면 OAuth 2.0 토큰(initTokenClient)과 스코프가 따로 필요합니다.
+
+정적 호스팅은 비밀키나 서버 세션을 둘 수 없음
+
+클라이언트 ID와 허용 도메인(Origin), 리디렉션/팝업 정책을 브라우저와 Google Cloud Console 양쪽에서 정확히 일치시켜야 합니다. 도메인 슬래시/경로 실수나 동의 화면 설정 하나만 어긋나도 로그인 창이 뜨지 않거나 차단됩니다.
+
+"나든 타인이든 기기 변경 시 동기화"까지 포함하면 범위가 커짐
+
+단순 로그인만 하면 "A기기로 로그인했네" 수준에서 끝나고, 다른 기기나 다른 사람 계정에 맞춰 데이터가 따라오게 하려면 계정별 저장소 키 분리 + 로그인 직후 불러오기(Pull) + 저장 시 내보내기(Push) 흐름까지 붙어야 합니다.
+
+2. GitHub Pages 기준으로 가장 깔끔하게 푸는 방법
+1단계 (로그인 + 신원 확인): GIS(google.accounts.id) 또는 OAuth 2.0으로 로그인한 사용자의 email을 가져옵니다.
+
+2단계 (사용자별 데이터 저장소): 다른 기기나 다른 계정 사용자가 써도 데이터가 섞이지 않도록, 계정별 전용 시트/파일 또는 email 기준 키로 데이터를 저장하고 불러옵니다.
+
+3단계 (로컬 캐시 + 클라우드 동기화): 평소엔 브라우저 localStorage로 빠르게 동작하게 두고, 로그인 직후와 저장 시점에 클라우드와 동기화해 기기 변경에 대응합니다.
+
+3. 지금 바로 해볼 수 있는 현실적인 선택지
+가장 빠른 길: 우선 현재 코드처럼 로그인/계정 연결 + JSON 백업/불러오기로 기기 간 이동을 확보한 뒤, Google Cloud Console에 GitHub Pages Origin을 등록해 GIS 로그인을 붙이는 방식입니다.
+
+완전 자동 클라우드 동기화까지 가는 길: OAuth 2.0 Token Client(initTokenClient)로 Drive/Sheets API를 호출해 사용자별 데이터 파일을 읽고 쓰게 만드는 방식입니다(타인까지 쓰게 하려면 OAuth 동의 화면 설정이 추가로 필요합니다).
+
+지금 Google Cloud Console 설정(클라이언트 ID·승인된 자바스크립트 원본)까지 이미 만들어 두셨는지, 아니면 코드에서 로그인과 데이터 불러오기/저장 연결부터 같이 맞추고 싶으신지 알려주시면 그 단계부터 바로 진행하겠습니다.
+
+해놓은거 없어. 깃에 저거 올라간게 다야
+
+GitHub에 couwork_ver.1.17.html만 올라가 있고 Google Cloud Console 설정이 아직 없다면, 구글 로그인을 실제로 되게 만드는 데 필요한 작업은 딱 3가지(콘솔 설정 → HTML 반영 → 동기화 연결)로 압축됩니다.   
+couwork_ver.1.17.html
+
+1. 지금 파일 기준 현실적인 판단
+장점: 현재 HTML에 GoogleAuthBridge와 클라이언트 ID 입력·저장 UI가 이미 들어 있어, 처음부터 로그인 화면을 짤 필요는 없습니다.
+
+단점(중요): 지금 코드의 DEFAULT_GOOGLE_CLIENT_ID는 하드코딩된 값이고, GitHub Pages 도메인(예: https://<계정>.github.io)이 Google Cloud Console에 등록되어 있지 않으면 실제 로그인은 막힙니다. 또 현재 signInWithGoogle은 ID 토큰 기반이라 타 기기에서 로그인해도 클라우드 데이터가 자동 동기화되려면 OAuth 토큰 + Drive/Sheets 연동 코드가 추가로 필요합니다.
+
+
+couwork_ver.1.17.html
+2. 한 번에 끝내는 세팅 순서
+Google Cloud Console에서 인증 정보 만들기
+
+새 프로젝트 생성 → API 및 서비스 > OAuth 동의 화면 구성(외부 사용자까지 쓸 거면 테스트/게시 상태 확인).
+
+사용자 인증 정보 > OAuth 클라이언트 ID 만들기 → 애플리케이션 유형: 웹 애플리케이션.
+
+승인된 자바스크립트 원본에 GitHub Pages 도메인 입력(예: [https://couwork.github.io](https://couwork.github.io) — 경로 /couwork/는 빼고 도메인만).
+
+HTML에 클라이언트 ID 반영 및 GitHub Pages 배포
+
+DEFAULT_GOOGLE_CLIENT_ID를 방금 발급받은 값으로 교체(또는 설정 화면에 입력)하고 GitHub에 푸시.
+
+Repository Settings > Pages에서 배포 브랜치 활성화 후 새 탭에서 직접 접속(미리보기 iframe은 차단될 수 있음).
+
+
+couwork_ver.1.17.html
+기기 변경 시 데이터까지 따라오게 만들기
+
+로그인 성공 시 email만 저장하는 데서 끝내지 않고, OAuth Token Client(drive.file 또는 spreadsheets)로 사용자별 백업 파일/시트를 읽고 쓰게 붙입니다.
+
+타인 공개 배포 리스크: OAuth 동의 화면이 '테스트' 상태면 등록된 테스터 외 계정은 로그인이 거부되고, '프로덕션'으로 올리면서 민감/제한 스코프를 쓰면 검증 절차가 생길 수 있습니다.
+
+3. 지금 바로 선택할 수 있는 방향
+1차 목표(오늘 안에 로그인만 동작): Cloud Console Origin 등록 + 클라이언트 ID 교체 후 GIS 로그인 확인.
+
+2차 목표(기기를 바꿔도 내/타인 기록 유지): initTokenClient 기반 Google Drive 앱 데이터 파일(appDataFolder 또는 drive.file) 자동 Pull/Push 추가.
+
+지금 GitHub Pages 실제 접속 주소([https://...github.io/](https://...github.io/)...)를 알려주시면, Cloud Console에 넣을 Origin 값과 기존 couwork_ver.1.17.html에 끼워 넣을 OAuth/동기화 패치 코드를 바로 정리해 드리겠습니다.
+
+여기서 어떻게해?
+
+Google Cloud Console의 Google Auth Platform / Overview 화면에 들어오셨습니다. 왼쪽 메뉴 순서대로 Branding → Audience → Clients 세 곳만 세팅하면 클라이언트 ID가 나옵니다.   
+image_d05887.png
+
+1. 왼쪽 메뉴 진행 순서
+1) Branding (옛 OAuth 동의 화면 기본 정보)
+
+앱 이름(예: CouWork), 지원 이메일 등 필수 항목을 입력하고 저장합니다.
+
+2) Audience (대상 / 테스트 사용자)
+
+타인도 로그인하게 하려면 External(외부) 설정 여부를 확인합니다.
+
+앱 상태가 Testing(테스트) 상태일 때는 등록된 테스트 사용자 계정만 로그인이 가능하므로, 다른 사람도 바로 쓰게 하려면 게시 상태(Publishing status)를 확인해야 합니다(민감/제한 스코프를 쓰지 않는 기본 로그인 위주면 수월하지만, 스코프에 따라 검증 절차가 생길 수 있습니다).
+
+3) Clients (클라이언트 ID 생성)
+
+Create Client 클릭 → 애플리케이션 유형에서 Web application(웹 애플리케이션) 선택.
+
+Authorized JavaScript origins(승인된 자바스크립트 원본)에 GitHub Pages 도메인을 입력합니다.
+
+예: https://<본인계정>.github.io (뒤에 /couwork/ 같은 경로는 붙이지 말고 https://도메인 형태로만 입력)
+
+생성 후 나오는 Client ID(....apps.googleusercontent.com)를 복사합니다.
+
+2. 다음 단계
+복사한 Client ID를 couwork_ver.1.17.html의 DEFAULT_GOOGLE_CLIENT_ID 값에 넣거나(또는 앱의 설정 화면에 입력) GitHub에 반영합니다.
+
+GitHub Pages 주소([https://...github.io/](https://...github.io/)...)를 새 브라우저 탭에서 열어 구글 로그인 버튼을 눌러 동작을 확인합니다.
+
+
+couwork_ver.1.17.html
+지금 Branding과 Audience에서 어떤 옵션이 떠 있는지(예: External / Testing 상태인지) 보면서 진행하시면 됩니다. 진행하다 막히는 화면이 있으면 그 화면을 다시 보여주세요.   
+image_d05887.png
+
+여전히 이렇게 뜨면?
+
+이 팝업(구글 계정 연결)은 클라이언트 ID가 들어가 있더라도 "Google 계정으로 로그인 (GIS)" 버튼을 누르기 전이나, 누른 뒤 실패/미표시됐을 때 이 모달이 그대로 떠 있는 화면입니다. 지금 861279542083-... 값이 들어 있는데, 실제 콘솔에서 만든 새 클라이언트 ID와 다를 수도 있고, 콘솔 Origin이나 브라우저 환경 때문에 로그인 창이 안 떴을 수도 있습니다.   
+couwork_ver.1.17.html
++ 1
+
+1. 지금 바로 확인하고 해볼 순서
+1
+접속 주소(URL)와 Origin 일치 확인
+1분
+현재 페이지가 [https://본인계정.github.io/](https://본인계정.github.io/)... 같은 새 브라우저 탭에서 열려 있는지 확인합니다. Google Cloud Console의 Clients → 해당 Web client → Authorized JavaScript origins에 [https://본인계정.github.io](https://본인계정.github.io)가 정확히 들어 있어야 합니다(뒤에 /couwork/ 경로는 제외).
+Verification: 주소창이 https://로 시작하는 실제 배포 주소이고, 콘솔 Origin과 프로토콜·도메인이 글자 하나 틀리지 않고 같습니다.
+
+2
+클라이언트 ID 교체 후 GIS 버튼 클릭
+1분
+방금 Google Cloud Console Clients에서 만든 Client ID(....apps.googleusercontent.com)를 입력창에 전체 붙여넣기한 뒤 Google 계정으로 로그인 (GIS) 버튼을 누릅니다. (기존 값 끝에 .ap처럼 잘려 보이거나 다른 프로젝트 값이면 새 값으로 덮어쓰세요.)
+Verification: 구글 계정 선택 팝업 또는 One Tap 프롬프트가 뜨고, 선택 후 우측 상단 버튼이 ✓ 이메일 형태로 바뀝니다.
+
+3
+안 뜨면 브라우저 콘솔(F12) 오류 확인
+1분
+버튼을 눌렀는데도 아무 창이 안 뜨거나 토스트 메시지만 뜨면 F12(개발자 도구) → Console 탭을 엽니다. origin_mismatch, idpiframe_initialization_failed, identity-credentials-get 같은 문구가 찍혀 있으면 그 원인이 바로 잡힙니다.
+Verification: Console 탭에서 빨간색/노란색 인증 관련 에러 메시지를 확인합니다.
+
+2. 혹시 "계정 정보 직접 저장"만 쓰면 어떻게 되나?
+아래 이름 / Google 이메일 / 계정 정보 직접 저장은 구글 서버 인증을 거치지 않고 화면/로컬 표시용으로만 이메일을 적어 넣는 방식입니다.   
+couwork_ver.1.17.html
++ 1
+
+따라서 다른 기기에서 접속한다고 해서 이 직접 입력만으로는 데이터가 자동으로 넘어오지 않습니다.   
+couwork_ver.1.17.html
+
+지금 "Google 계정으로 로그인 (GIS)" 버튼을 눌렀을 때 어떤 반응(토스트 메시지나 콘솔 에러, 혹은 아예 무반응)이 나오는지 알려주시거나, 브라우저 Console 에러 화면을 올려주시면 딱 맞는 원인을 짚어드릴 수 있습니다.   
+couwork_ver.1.17.html
+
+모바일에서 이렇게 뜨는 건?
+
+browser_not_supported는 구글 로그인(GIS One Tap/프롬프트)이 현재 열려 있는 브라우저를 지원하지 않아 차단됐다는 뜻입니다. 화면 상단의 노란 말풍선 아이콘과 X 닫기 버튼을 보면 카카오톡/메신저 등 앱 내 인앱 브라우저(WebView)로 couwork.github.io가 열린 상태이고, 구글은 보안 정책상 인앱 브라우저에서 OAuth/GIS 로그인을 막습니다.   
+couwork_ver.1.17.html
++ 2
+
+해결 순서
+1
+외부 브라우저(Chrome / Samsung Internet)로 열기
+30초
+현재 인앱 브라우저 우측 하단 메뉴(⋮) 또는 상단 공유/외부 브라우저 열기 메뉴에서 Chrome이나 삼성 인터넷으로 [https://couwork.github.io/couwork/](https://couwork.github.io/couwork/)를 엽니다.
+Verification: 주소창에 인앱 브라우저의 X·말풍선 아이콘이 사라지고, Google 계정으로 로그인 (GIS) 탭 시 빨간 오류 토스트 대신 계정 선택 창이 뜹니다.
+
+2
+Chrome에서도 같은 오류가 나면 클라이언트 ID·원본 점검
+1분
+외부 브라우저로 열었는데도 계속 막히면 Google Cloud Console Clients에서 승인된 자바스크립트 원본에 [https://couwork.github.io](https://couwork.github.io)가 등록되어 있는지 확인하고, 입력창의 클라이언트 ID(....apps.googleusercontent.com)가 잘리지 않았는지 점검합니다.
+Verification: 콘솔 Origin 목록에 [https://couwork.github.io](https://couwork.github.io)가 저장되어 있고, 로그인 후 상단 버튼이 ✓ 이메일로 바뀝니다.
+
+3
+인앱 브라우저 감지 시 외부 열기 안내 추가
+코드 수정
+타인에게 링크를 공유할 때도 같은 문제가 반복되므로, User-Agent에 KAKAOTALK, NAVER, FBAN, Instagram 등이 잡히면 GIS를 호출하지 않고 "외부 브라우저로 열기" 버튼을 띄우거나 intent://로 Chrome 실행을 유도하게 분기합니다.
+Verification: 카카오톡 링크로 접속했을 때 오류 토스트 대신 외부 브라우저 안내가 먼저 표시됩니다.
+
+참고 사항
+타인 기기 공유 시 주의: 외부 브라우저로 열려도 OAuth 동의 화면이 테스트 상태면 등록된 테스터 외 계정은 로그인이 거절됩니다.
+
+임시 우회: 당장 기록만 확인해야 한다면 계정 정보 직접 저장은 화면 표시용일 뿐 클라우드 동기화는 되지 않으므로, 기기 간 이동이 필요하면 JSON 백업/불러오기를 쓰세요.   
+couwork_ver.1.17.html
++ 1
+
+이건 뭐야? 아직도 로컬계정인거야?
+
+네, 아직 로컬 계정(브라우저 저장소 표시용) 상태가 맞습니다. 실제 Google OAuth 세션이나 개인 클라우드 스프레드시트와 연결된 상태는 아닙니다.   
+couwork_ver.1.17.html
++ 1
+
+화면 항목 해석
+연결 상태: 로컬 계정 연결됨: google.script.run 기반 GAS 웹 앱 세션이 아니며, 브라우저 localStorage에 저장된 사용자 프로필(couwork_settings.googleUser)만 읽고 있다는 뜻입니다.   
+couwork_ver.1.17.html
++ 1
+
+스프레드시트 ID: - / 스프레드시트: 미생성: 클라우드에 연결된 개인 시트나 동기화 대상 파일이 아직 없다는 의미입니다.   
+couwork_ver.1.17.html
++ 1
+
+계정·시트 동기화 버튼: 현재 정적 호스팅(GitHub Pages) 상태에서는 실제 시트 ID를 가져오지 못하고 실패/미연결로 끝날 가능성이 큽니다.   
+couwork_ver.1.17.html
++ 1
+
+클라우드 동기화 상태로 바꾸는 방법
+1
+기존 로컬 표시 연결 해제
+1분
+팝업에서 연결 해제를 눌러 localStorage에 남은 수동/로컬 계정 정보를 지웁니다.
+Verification: 다시 로그인 버튼을 눌렀을 때 상태 화면 대신 클라이언트 ID 입력 및 Google 계정으로 로그인 (GIS) 버튼이 나타납니다.
+
+2
+실제 GIS 인증 여부 확인
+2분
+외부 브라우저(Chrome/삼성 인터넷)에서 접속한 뒤 GIS 로그인으로 ifsili@gmail.com을 인증해 상단 버튼이 ✓ ifsili@gmail.com으로 바뀌는지 확인합니다.
+Verification: 수동 입력 없이 구글 인증 콜백으로 이메일이 반영됩니다.
+
+3
+기기 변경 시 데이터까지 따라오게 하려면 저장소 연동 추가
+기기에 따라 분기
+GIS 로그인만으로는 타 기기에서 근무 기록이 자동 복원되지 않으므로, 설정 화면에서 Apps Script 웹 앱 URL을 연결하거나(GasBridge 백엔드 연동), 정적 유지가 목표면 initTokenClient로 Google Drive/Sheets API 읽기·쓰기 코드를 붙입니다.
+Verification: 다른 기기나 시크릿 창에서 같은 계정으로 접속했을 때 스프레드시트 ID가 -가 아닌 값으로 보이고 기존 기록이 불러와집니다.
+
+데이터도 구글에 저장하는건 안돼? 유저데이터를? 구글 스프레드 안쓰고?
+
+됩니다. 구글 스프레드시트 없이도 사용자 데이터를 구글에 저장할 수 있으며, GitHub Pages 같은 정적 웹에서 가장 현실적인 방법은 Google Drive의 appDataFolder(앱 전용 숨김 폴더)에 JSON 파일 하나로 저장하는 것입니다.
+
+1. 왜 스프레드시트보다 appDataFolder가 잘 맞나
+시트 구조 불필요: couwork_ver.1.17.html의 데이터(centers, settings, wagesYearly, recordsByMonth)는 이미 JSON 형태라 표(행/열)로 변환할 필요가 없습니다.   
+couwork_ver.1.17.html
+
+사용자 드라이브 깔끔함: 일반 내 드라이브 목록에 시트 파일이 쌓이지 않고, 앱 전용 숨김 공간(appDataFolder)에 couwork_data.json 같은 파일 하나만 관리합니다.
+
+기기 이동 대응: 나든 타인이든 다른 기기에서 같은 구글 계정으로 로그인하면, 그 계정의 appDataFolder에서 JSON을 읽어와 localStorage에 덮어쓰면 됩니다.
+
+2. 주의할 점(특히 "타인도 쓰게 배포"할 때)
+스코프 차이: drive.appdata는 앱 전용 숨김 폴더만 다루므로 일반 drive 전체 권한보다 범위가 좁지만, OAuth 동의 화면이 테스트 상태면 등록된 테스터 외 계정은 로그인/저장이 막힙니다.
+
+로그인 방식 변경 필요: 지금 코드의 GIS 로그인(google.accounts.id)은 신원 확인 위주라, Drive REST API(GET/PATCH/POST /drive/v3/files)를 호출하려면 OAuth 2.0 initTokenClient로 액세스 토큰을 받아야 합니다.   
+couwork_ver.1.17.html
+
+동시 수정 충돌: 두 기기에서 동시에 오프라인 수정 후 접속하면 나중 저장이 덮어쓸 수 있으므로, JSON 안에 updatedAt 또는 version을 넣어 두는 편이 안전합니다.   
+couwork_ver.1.17.html
+
+3. 구현 흐름
+1
+OAuth 동의 화면에 Drive 앱 데이터 스코프 추가
+콘솔
+Google Cloud Console의 Auth Platform에서 [https://www.googleapis.com/auth/drive.appdata](https://www.googleapis.com/auth/drive.appdata) 스코프를 추가하고, 테스트 단계라면 사용할 계정들을 Test users에 넣습니다.
+Verification: 동의 화면에 CouWork 앱 이름과 Drive 앱 전용 데이터 접근 안내가 표시됩니다.
+
+2
+initTokenClient로 액세스 토큰 발급
+클라이언트
+로그인 버튼 클릭 시 google.accounts.oauth2.initTokenClient로 토큰을 받아 메모리에 보관합니다(외부 브라우저 기준).
+Verification: 토큰 발급 콜백에서 access_token이 반환됩니다.
+
+3
+appDataFolder 파일 검색 → 생성/수정(PATCH) 및 불러오기(GET)
+저장·복원
+spaces=appDataFolder로 couwork_data.json을 조회해 있으면 PATCH로 덮어쓰고, 없으면 POST로 생성합니다. 로그인 직후 GET으로 받아 localStorage 파티션에 반영합니다.
+Verification: 다른 기기나 시크릿 창에서 같은 계정으로 로그인했을 때 근무 기록과 설정이 복원됩니다.
+
+원하시면 지금 couwork_ver.1.17.html의 GasBridge/로그인 부분을 drive.appdata JSON 저장·불러오기로 교체할 수 있도록 추가할 JS 모듈 코드를 바로 작성해 드릴 수 있습니다.
+
+전체 코드 구현해줘
+
+couwork_ver.1.17.html을 기반으로 구글 스프레드시트 없이 Google Drive의 appDataFolder에 JSON(couwork_data.json)으로 유저 데이터를 저장·복원하고, OAuth 2.0 Token Client(initTokenClient)로 구글 로그인 및 클라우드 동기화를 수행하는 전체 코드입니다. 기존 근무 입력·시급 계산·통계·연간현황·설정 기능은 모두 유지했습니다.   
+couwork_ver.1.17.html
+
+적용 전 필수 확인 사항
+Google Cloud Console 설정:
+
+OAuth 동의 화면(Google Auth Platform > Branding / Audience / Data Access)에서 스코프 [https://www.googleapis.com/auth/drive.appdata](https://www.googleapis.com/auth/drive.appdata)를 추가합니다.
+
+Clients에서 웹 애플리케이션 클라이언트 ID를 발급받고, Authorized JavaScript origins에 실제 호스팅 도메인(예: [https://couwork.github.io](https://couwork.github.io))을 등록합니다.   
+couwork_ver.1.17.html
++ 2
+
+타인도 사용하게 하려면 동의 화면 게시 상태 및 테스트 사용자 설정을 확인하세요.
+
+브라우저 환경:
+
+카카오톡·네이버 등 앱 내 인앱 브라우저에서는 구글 로그인이 차단될 수 있으므로, 외부 브라우저(Chrome, Samsung Internet 등)에서 여는 것을 권장합니다.   
+couwork_ver.1.17.html
++ 1
+
+전체 코드 (couwork_ver.1.18.html)
+HTML
 <!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork ver1.17</title>
+  <title>CouWork - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -3472,3 +3893,3800 @@
   </script>
 </body>
 </html>
+기기 변경 시 동작 요약
+다른 기기·다른 사용자 접속: 외부 브라우저에서 접속 후 구글 로그인을 누르면 drive.appdata 스코프로 액세스 토큰을 받아 로그인한 계정의 appDataFolder/couwork_data.json을 조회합니다.
+
+데이터 분리: 이전 기기나 이전 사용자와 다른 구글 계정으로 전환할 경우, 기존 로컬 근무 파티션을 비우고 새 계정의 드라이브 데이터만 반영하도록 구성했습니다.
+
+저장 및 백업: 저장/삭제/설정 변경 시 autoSyncOnSave가 켜져 있으면 드라이브 파일에 JSON이 자동 갱신되며, 오프라인이나 수동 작업용 JSON 파일 내보내기/불러오기도 그대로 지원합니다.   
+couwork_ver.1.17.html
+
+우상단 couwork옆에 버전 정보를 작게 v1.17이런식으로 나오게하고, 최근근무정보에서 근무공정과 시간대는 자동으로 받아와서 설정되도록 해줘.
+
+파일 수정 및 자동 파일 생성 작업 도중 실행 단계 한도로 인해 수정된 파일을 직접 내보내지 못했습니다. 대신 couwork_ver.1.17.html의 실제 구조(loadDateIntoWorkForm, applyDefaultTimesForSelection, .brand 영역)를 기준으로 즉시 적용할 수 있는 수정 코드와 방안을 정리해 드립니다.
+
+1. 우상단 CouWork 옆 버전(v1.17) 표시
+헤더 브랜드 영역(.brand) 내부의 <span>CouWork</span> 바로 옆에 작은 버전 배지(예: <span class="brand-ver">v1.17</span>)를 추가합니다.
+
+버전 문자열은 상수(예: const APP_VERSION = 'v1.17';)로 두면 이후 버전업 시 한 곳만 수정해 헤더와 기타 화면에 일관되게 반영할 수 있습니다.
+
+CSS
+.brand-ver {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted, #6b7280);
+  background: var(--surface-muted, #f3f4f6);
+  padding: 2px 6px;
+  border-radius: 6px;
+  line-height: 1.2;
+  letter-spacing: 0;
+  align-self: flex-end;
+  margin-bottom: 2px;
+}
+HTML
+<div class="brand">
+  <span class="brand-icon">C</span>
+  <span>CouWork</span>
+  <span class="brand-ver" id="appVersionBadge">v1.17</span>
+</div>
+2. 최근 근무정보에서 근무공정 및 시간대 자동 설정
+loadDateIntoWorkForm(dateStr)에서 신규 입력(!existing) 분기를 탈 때, getAllRecords()로 불러온 기존 근무 기록 중 targetDate 이전(또는 가장 최근) 날짜의 레코드를 찾아 근무공정과 시간대를 자동 반영하도록 구성할 수 있습니다.
+
+핵심 동작 기준
+
+해당 날짜에 이미 저장된 기록(existing)이 있으면 기존 기록 값을 우선 유지합니다.
+
+신규 입력일 때는 getAllRecords()에서 r.date < dateStr(또는 r.date !== dateStr 중 최신 r.date) 조건으로 내림차순 정렬해 가장 최근 근무 기록 latest를 찾습니다.
+
+latest가 존재하면 근무조(workShift), 근무공정(workProcess), 시작/종료 시간(workStartTime, workEndTime, 조출/연장 여부)을 우선 세팅하고 renderQuickTimeButtons() 및 calculateWorkDraft()를 호출합니다.
+
+최근 기록이 없을 때만 기존처럼 applyDefaultTimesForSelection() 기본값을 사용합니다.
+
+JavaScript
+function getLatestWorkRecord(beforeOrExcludeDate) {
+  const all = typeof getAllRecords === 'function' ? getAllRecords() : [];
+  const candidates = all
+    .filter((r) => r && r.date && (!beforeOrExcludeDate || r.date <= beforeOrExcludeDate))
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  return candidates[0] || null;
+}
+loadDateIntoWorkForm(dateStr)의 else 블록 내 적용 예시:
+
+JavaScript
+const latest = getLatestWorkRecord(dateStr);
+if (latest) {
+  if (latest.shift) {
+    document.getElementById('workShift').value = latest.shift;
+  }
+  if (latest.process) {
+    document.getElementById('workProcess').value = latest.process;
+  }
+  if (latest.detail !== undefined) {
+    document.getElementById('workDetail').value = latest.detail || '';
+  }
+
+  state.baseStartTime = latest.baseStartTime || latest.startTime || '08:00';
+  state.baseEndTime = latest.baseEndTime || latest.endTime || '18:00';
+  state.isEarlyStart = Boolean(latest.isEarlyStart);
+  state.isOvertime = Boolean(latest.isOvertime);
+  state.grossPayManuallyEdited = false;
+  state.netPayManuallyEdited = false;
+
+  const startEl = document.getElementById('workStartTime');
+  const endEl = document.getElementById('workEndTime');
+  startEl.value = latest.startTime || state.baseStartTime;
+  endEl.value = latest.endTime || state.baseEndTime;
+  startEl.readOnly = !state.isEarlyStart;
+  endEl.readOnly = !state.isOvertime;
+
+  renderQuickTimeButtons();
+  calculateWorkDraft();
+} else {
+  applyDefaultTimesForSelection();
+  calculateWorkDraft();
+}
+검토 및 주의사항
+센터 유형(workCenterType) 연동: 최근 기록의 shift와 process를 먼저 넣은 뒤 startTime/endTime을 덮어쓰면, 최근 근무의 실제 출·퇴근 시간대(조출·연장 포함)가 그대로 반영됩니다. 만약 센터 유형별 표준 시간표로 초기화하고 싶다면 applyDefaultTimesForSelection() 호출 후 workShift, workProcess만 반영하는 방식으로 조절할 수 있습니다.
+
+저장된 레코드 필드명 차이: 실제 저장 객체의 필드명이 shift, process, startTime, endTime과 다를 경우(예: workType, procCode 등) 해당 키 이름만 맞추면 됩니다.
+
+최근 근무 자동 반영 시 공정·근무조만 가져오고 시간대는 센터/조 기준 기본 시간표로 맞출지, 아니면 최근 기록의 실제 시작·종료 시간대까지 그대로 가져올지 알려주시면 그에 맞춰 코드를 바로 다듬어 드릴 수 있습니다.
+
+전체코드 plz 1.18로 해서 줘.
+
+Your HTML file is ready
+
+HTML 아이콘
+couwork_ver.1.18
+ HTML 
+couwork_ver.1.17.html을 기반으로 v1.18 전체 파일을 생성했습니다.
+
+반영 사항
+헤더 버전 배지: 우상단 CouWork 옆에 작은 배지(v1.18)를 추가하고 .brand-ver 스타일을 적용했습니다.
+
+최근 근무정보 자동 반영: loadDateIntoWorkForm(dateStr)의 신규 입력 분기에 getLatestWorkRecord(dateStr)를 연결해 가장 최근 기록의 센터 유형, 근무조, 공정, 상세 및 시작/종료 시간대(조출·연장 상태 포함)를 자동 설정하고, 기록이 없을 때만 applyDefaultTimesForSelection() 기본값을 사용합니다.
+
+
+한도에 도달함. 오후 12:35에 초기화됩니다
+한도에 도달함 · 오후 12:35에 초기화됩니다
+사용량 보기
+업그레이드
+
+
+
+
+
+Gemini는 AI이며 인물 등에 관한 정보 제공 시 실수를 할 수 있습니다. 개인 정보 보호 및 Gemini새 창에서 열기
+
+분석 중
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CouWork - 쿠팡 근무 및 급여 관리</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --primary: #0074e9;
+      --primary-dark: #005bb8;
+      --primary-soft: #e8f3ff;
+      --bg: #f4f6fa;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-sub: #475569;
+      --text-muted: #64748b;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --warning: #d97706;
+      --warning-soft: #fffbeb;
+      --cfs-bg: #e0f2fe;
+      --cfs-text: #0369a1;
+      --cls-bg: #f3e8ff;
+      --cls-text: #7e22ce;
+      --fresh-bg: #dcfce7;
+      --fresh-text: #15803d;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 20px 50px rgba(15, 23, 42, 0.16);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: 48px;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--text);
+    }
+
+    button { cursor: pointer; border: none; background: none; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Header & Nav */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+    .header-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 19px;
+      color: var(--primary);
+      letter-spacing: -0.02em;
+    }
+    .brand-ver {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted, #64748b);
+      background: var(--surface-muted, #f1f5f9);
+      padding: 2px 6px;
+      border-radius: 6px;
+      line-height: 1.2;
+      letter-spacing: 0;
+      align-self: flex-end;
+      margin-bottom: 2px;
+    }
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #0074e9, #00a3ff);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .nav-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .nav-btn {
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text-sub);
+      transition: all 0.15s ease;
+    }
+    .nav-btn:hover { background: #f1f5f9; color: var(--text); }
+    .nav-btn.active { background: var(--primary-soft); color: var(--primary); }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      font-size: 13px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 2px 6px rgba(0, 116, 233, 0.25); }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-secondary { background: #f1f5f9; color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border: 1px solid #fecaca; }
+    .btn-danger:hover { background: #fee2e2; }
+    .btn-outline { background: #fff; color: var(--text-sub); border: 1px solid var(--border-strong); }
+    .btn-outline:hover { background: #f8fafc; color: var(--text); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 7px; }
+    .btn-google {
+      background: #fff;
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-google:hover { background: #f8fafc; }
+    .btn-google.signed-in {
+      background: var(--success-soft);
+      border-color: #a7f3d0;
+      color: var(--success);
+    }
+
+    /* Main container */
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 18px 16px;
+    }
+    .view-section { display: none; }
+    .view-section.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 16px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+    .card-sub { font-size: 12px; color: var(--text-muted); }
+
+    /* Calendar */
+    .cal-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .cal-month-nav {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .cal-month-title {
+      font-size: 20px;
+      font-weight: 800;
+      min-width: 130px;
+      text-align: center;
+    }
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+    .icon-btn:hover { background: #f1f5f9; color: var(--primary); }
+
+    .cal-scroll { width: 100%; overflow-x: auto; }
+    .calendar-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 4px;
+      table-layout: fixed;
+    }
+    .calendar-table th {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 6px 2px;
+      text-align: center;
+    }
+    .calendar-table th.sun { color: var(--danger); }
+    .calendar-table th.sat { color: var(--primary); }
+
+    .cal-cell {
+      vertical-align: top;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px;
+      min-height: 88px;
+      height: 92px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      position: relative;
+    }
+    .cal-cell:hover { border-color: var(--primary); background: #f8fbff; }
+    .cal-cell.other-month { background: #f8fafc; opacity: 0.55; }
+    .cal-cell.today { border: 2px solid var(--primary); }
+    .cal-cell.annual-leave {
+      background: #fffbeb;
+      border-color: #fbbf24;
+    }
+    .cal-cell-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .cal-day-num {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+    .cal-cell.sun .cal-day-num { color: var(--danger); }
+    .cal-cell.sat .cal-day-num { color: var(--primary); }
+    .badge-leave {
+      font-size: 9px;
+      font-weight: 700;
+      background: #fef3c7;
+      color: #b45309;
+      padding: 1px 4px;
+      border-radius: 4px;
+      border: 1px solid #fde68a;
+    }
+    .badge-holiday {
+      font-size: 9px;
+      font-weight: 700;
+      background: var(--danger-soft);
+      color: var(--danger);
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+    .cal-entry {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 4px 5px;
+      border-radius: 6px;
+      background: var(--cfs-bg);
+      color: var(--cfs-text);
+    }
+    .cal-entry.cls { background: var(--cls-bg); color: var(--cls-text); }
+    .cal-entry.warn { background: var(--warning-soft); color: var(--warning); border: 1px solid #fde68a; }
+    .cal-line-1 { font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cal-line-2 { font-size: 10px; font-weight: 600; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cal-line-3 { font-size: 10px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Weekly Summary Row */
+    .week-summary-cell {
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+    .week-summary-flex {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+    }
+    .ws-item { display: inline-flex; align-items: center; gap: 5px; }
+    .ws-label { color: var(--text-muted); font-weight: 500; }
+    .ws-val { font-weight: 700; color: var(--text); }
+    .ws-val.blue { color: var(--primary); }
+    .ws-val.green { color: var(--success); }
+
+    /* Stat Grid */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }
+    .stat-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+    }
+    .stat-label { font-size: 12px; color: var(--text-muted); font-weight: 600; margin-bottom: 4px; }
+    .stat-value { font-size: 20px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
+    .stat-value.primary { color: var(--primary); }
+    .stat-value.success { color: var(--success); }
+    .stat-note { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+    .rank-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .rank-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+    }
+    .rank-num {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-size: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+    }
+
+    .quick-links {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .quick-link-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 14px;
+      box-shadow: var(--shadow-sm);
+      transition: all 0.15s ease;
+    }
+    .quick-link-btn:hover { border-color: var(--primary); color: var(--primary); transform: translateY(-1px); }
+
+    /* Pills & Tags */
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .tag-cfs { background: var(--cfs-bg); color: var(--cfs-text); }
+    .tag-cls { background: var(--cls-bg); color: var(--cls-text); }
+    .tag-fresh { background: var(--fresh-bg); color: var(--fresh-text); }
+    .tag-warn { background: var(--warning-soft); color: var(--warning); }
+    .tag-danger { background: var(--danger-soft); color: var(--danger); }
+
+    /* Accordion (Stats & Annual) */
+    .accordion-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      margin-bottom: 10px;
+      overflow: hidden;
+      background: #fff;
+    }
+    .accordion-header {
+      width: 100%;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      text-align: left;
+      background: #fff;
+      transition: background 0.15s ease;
+    }
+    .accordion-header:hover { background: #f8fafc; }
+    .acc-title { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .acc-meta { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .acc-chevron { transition: transform 0.2s ease; font-size: 12px; color: var(--text-muted); }
+    .accordion-item.open .acc-chevron { transform: rotate(180deg); }
+    .accordion-body { display: none; border-top: 1px solid var(--border); background: #f8fafc; padding: 10px 14px; }
+    .accordion-item.open .accordion-body { display: block; }
+
+    .shift-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .shift-table th, .shift-table td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+    .shift-table th { color: var(--text-muted); font-weight: 700; }
+    .shift-table tr:last-child td { border-bottom: none; }
+
+    /* Forms & Modals */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(2px);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-y: auto;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 18px;
+      width: 100%;
+      max-width: 680px;
+      max-height: 92vh;
+      overflow-y: auto;
+      box-shadow: var(--shadow-lg);
+      border: 1px solid var(--border);
+      animation: modalIn 0.18s ease;
+    }
+    .modal.modal-sm { max-width: 420px; }
+    @keyframes modalIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      background: #fff;
+      z-index: 5;
+    }
+    .modal-title { font-size: 17px; font-weight: 800; }
+    .modal-body { padding: 18px 20px; }
+    .modal-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #f8fafc;
+      position: sticky;
+      bottom: 0;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; position: relative; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-label { font-size: 12px; font-weight: 700; color: var(--text-sub); display: flex; align-items: center; justify-content: space-between; }
+    .form-control {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: #fff;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .form-control:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(0, 116, 233, 0.12); }
+    .form-control[readonly] { background: #f8fafc; cursor: pointer; }
+    textarea.form-control { resize: vertical; min-height: 70px; }
+
+    .date-nav-row { display: flex; align-items: center; gap: 6px; }
+    .quick-btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .quick-chip {
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: #f8fafc;
+      color: var(--text-sub);
+    }
+    .quick-chip:hover { border-color: var(--primary); color: var(--primary); }
+    .quick-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .search-dropdown {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      background: #fff;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-md);
+      max-height: 200px;
+      overflow-y: auto;
+      display: none;
+      margin-top: 2px;
+    }
+    .search-dropdown.open { display: block; }
+    .search-option {
+      width: 100%;
+      text-align: left;
+      padding: 8px 11px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .search-option:hover { background: var(--primary-soft); color: var(--primary); }
+
+    .calc-panel {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin: 12px 0;
+    }
+    .calc-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 0;
+      font-size: 13px;
+    }
+    .calc-row.strong {
+      border-top: 1px dashed var(--border-strong);
+      margin-top: 6px;
+      padding-top: 8px;
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .wage-warn-box {
+      background: var(--warning-soft);
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      display: none;
+    }
+    .wage-warn-box.show { display: block; }
+
+    .toggle-group {
+      display: inline-flex;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      gap: 4px;
+    }
+    .toggle-btn {
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+    .toggle-btn.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .tab-btn {
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .tab-btn.active { background: var(--primary-soft); color: var(--primary); }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      animation: fadeIn 0.2s ease;
+    }
+    .toast.success { background: #059669; }
+    .toast.error { background: #dc2626; }
+
+    /* Progress bar */
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #0074e9, #38bdf8);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .sync-meta {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-top: 10px;
+      display: grid;
+      gap: 4px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 720px) {
+      .header-inner { padding: 10px 12px; }
+      .nav-btn { padding: 6px 8px; font-size: 12px; }
+      .calendar-table { border-spacing: 2px; }
+      .cal-cell { padding: 3px; min-height: 78px; height: auto; border-radius: 7px; }
+      .cal-day-num { font-size: 11px; }
+      .cal-entry { padding: 3px; }
+      .cal-line-1 { font-size: 10px; }
+      .cal-line-2 { font-size: 9px; }
+      .cal-line-3 { font-size: 9px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .quick-links { grid-template-columns: 1fr; }
+      .badge-leave { font-size: 8px; padding: 0 3px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-icon">C</span>
+        <span>CouWork</span>
+        <span class="brand-ver" id="appVersionBadge">v1.18</span>
+      </div>
+      <nav class="nav-bar" aria-label="주요 메뉴">
+        <button type="button" class="nav-btn active" data-nav="main">메인</button>
+        <button type="button" class="nav-btn" data-nav="centers">센터별 통계</button>
+        <button type="button" class="nav-btn" data-nav="annual">연간근무</button>
+        <button type="button" class="nav-btn" data-nav="settings">설정</button>
+      </nav>
+      <div class="header-actions">
+        <button type="button" class="btn-google" id="btnGoogleLogin">구글 로그인</button>
+        <button type="button" class="btn btn-primary" id="btnOpenNewWork">+ 근무입력</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- VIEW 1: Main Dashboard -->
+    <section id="view-main" class="view-section active">
+      <div class="card">
+        <div class="cal-controls">
+          <div class="cal-month-nav">
+            <button type="button" class="icon-btn" id="btnPrevMonth" aria-label="이전 달">&lt;</button>
+            <div class="cal-month-title" id="calMonthTitle">2026년 12월</div>
+            <button type="button" class="icon-btn" id="btnNextMonth" aria-label="다음 달">&gt;</button>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <span class="tag tag-cfs">CFS</span>
+            <span class="tag tag-cls">CLS</span>
+            <button type="button" class="btn btn-outline btn-sm" id="btnGoToday">오늘</button>
+          </div>
+        </div>
+        <div class="cal-scroll">
+          <table class="calendar-table" id="calendarTable">
+            <thead>
+              <tr>
+                <th class="sun">일</th>
+                <th>월</th>
+                <th>화</th>
+                <th>수</th>
+                <th>목</th>
+                <th>금</th>
+                <th class="sat">토</th>
+              </tr>
+            </thead>
+            <tbody id="calendarBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Monthly Stats below calendar -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title" id="monthlyStatsTitle">2026년 12월 월간 통계</div>
+            <div class="card-sub">주휴수당은 법인별(CFS/CLS) 주 5일 이상 근무 시 자동 반영됩니다.</div>
+          </div>
+        </div>
+        <div class="stat-grid" id="monthlyStatsGrid"></div>
+        <div style="margin-top:14px;">
+          <div class="stat-label">월간 근무센터 순위</div>
+          <div class="rank-list" id="monthlyCenterRank"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Quick Links -->
+      <div class="quick-links">
+        <button type="button" class="quick-link-btn" data-nav="centers">
+          <span>센터별 통계 바로가기</span>
+          <span>&rarr;</span>
+        </button>
+        <button type="button" class="quick-link-btn" data-nav="annual">
+          <span>연간 근무 확인 바로가기</span>
+          <span>&rarr;</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- VIEW 2: Center Statistics -->
+    <section id="view-centers" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">센터별 통계</div>
+            <div class="card-sub">기준일(오늘)로부터 90일 내 근무 이력이 있는 센터는 활성, 그 이전은 비활성으로 분류됩니다. 근무 이력이 없는 센터는 제외됩니다.</div>
+          </div>
+        </div>
+        <div class="tabs">
+          <button type="button" class="tab-btn active" data-center-tab="active">활성센터 (90일 내)</button>
+          <button type="button" class="tab-btn" data-center-tab="inactive">비활성센터 (90일 초과)</button>
+        </div>
+        <div id="centerStatsList"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: Annual Work Overview -->
+    <section id="view-annual" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div class="cal-month-nav">
+            <button type="button" class="icon-btn" id="btnPrevYear" aria-label="이전 연도">&lt;</button>
+            <div class="cal-month-title" id="annualYearTitle">2026년</div>
+            <button type="button" class="icon-btn" id="btnNextYear" aria-label="다음 연도">&gt;</button>
+          </div>
+          <div class="card-sub">소정근무일 = 연간일수 - 주말(104일) - 평일 법정공휴일</div>
+        </div>
+        <div class="stat-grid" id="annualSummaryTop"></div>
+        <div class="progress-track">
+          <div class="progress-fill" id="annualProgressBar" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="margin-bottom:12px;">월간 근무 요약 (1월 ~ 12월)</div>
+        <div style="overflow-x:auto;">
+          <table class="shift-table" id="annualMonthlyTable">
+            <thead>
+              <tr>
+                <th>월</th>
+                <th>근무일</th>
+                <th>총 근무시간</th>
+                <th>총 세전</th>
+                <th>총 세후</th>
+                <th>근무센터 순위</th>
+              </tr>
+            </thead>
+            <tbody id="annualMonthlyBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="margin-bottom:12px;">연간 총괄 &amp; 센터별 상세</div>
+        <div id="annualCenterAccordions"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: Settings -->
+    <section id="view-settings" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">연도별 기준 시급 설정</div>
+          <div class="cal-month-nav">
+            <button type="button" class="icon-btn" id="btnSetPrevYear" aria-label="이전 연도">&lt;</button>
+            <div class="cal-month-title" id="settingsYearTitle" style="min-width:90px; font-size:17px;">2026년</div>
+            <button type="button" class="icon-btn" id="btnSetNextYear" aria-label="다음 연도">&gt;</button>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="wageCfsFc">CFS FC 시급 (원)</label>
+            <input type="number" id="wageCfsFc" class="form-control" min="0" step="10" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="wageCfsHub">CFS 허브(HUB) 시급 (원)</label>
+            <input type="number" id="wageCfsHub" class="form-control" min="0" step="10" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="wageCls">CLS 시급 (원)</label>
+            <input type="number" id="wageCls" class="form-control" min="0" step="10" />
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnSaveWages">시급 수정/저장</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="margin-bottom:12px;">만근연차수당일 &amp; 센터 표시 설정</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="inputAnnualLeaveDay">만근연차수당 기준일 (매월 일)</label>
+            <div style="display:flex; gap:8px;">
+              <input type="number" id="inputAnnualLeaveDay" class="form-control" min="1" max="31" placeholder="예: 15 (미입력 시 해제)" />
+              <button type="button" class="btn btn-primary" id="btnSaveLeaveDay">수정/저장</button>
+            </div>
+            <span class="card-sub">설정 시 메인 캘린더 해당 날짜에 '연차기준' 배지가 표시됩니다.</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">캘린더 센터 보기설정 (영어 ↔ 한글)</label>
+            <div class="toggle-group">
+              <button type="button" class="toggle-btn" id="btnModeKo" data-display-mode="ko">한글 (예: 인천11)</button>
+              <button type="button" class="toggle-btn" id="btnModeEn" data-display-mode="en">영어 (예: INC11)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="margin-bottom:6px;">구글 스프레드시트 연동 &amp; 데이터 백업</div>
+        <div class="card-sub" style="margin-bottom:12px;">PC/모바일 동기화를 위해 Google Apps Script 웹 앱 URL을 입력하세요. 응답은 <code>{ ok: true, version, data }</code> 형식을 검증합니다.</div>
+        <div style="margin-bottom:12px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span class="tag tag-warn" id="gasEnvBadge">GAS 미연결 / 미리보기 모드</span>
+          <span class="card-sub" id="gasEnvHint">브라우저 미리보기에서는 가상 동기화 및 충돌 테스트를 실행할 수 있습니다.</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="inputGoogleClientId">Google OAuth 클라이언트 ID (GIS)</label>
+          <input type="text" id="inputGoogleClientId" class="form-control" placeholder="1234567890-xxxx.apps.googleusercontent.com" />
+          <span class="card-sub">Google Cloud Console의 '승인된 자바스크립트 원본'에 현재 호스팅 도메인을 등록해야 합니다.</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="inputSheetUrl">Apps Script 웹 앱 URL</label>
+          <input type="url" id="inputSheetUrl" class="form-control" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="btn btn-primary" id="btnExportSheet">시트 내보내기</button>
+          <button type="button" class="btn btn-secondary" id="btnImportSheet">시트 불러오기</button>
+          <button type="button" class="btn btn-danger" id="btnTestConflict">충돌 테스트</button>
+          <button type="button" class="btn btn-outline" id="btnBackupDownload">백업파일 저장 (JSON)</button>
+          <button type="button" class="btn btn-outline" id="btnBackupUploadTrigger">백업 불러오기 (JSON)</button>
+          <input type="file" id="inputBackupFile" accept="application/json" style="display:none;" />
+        </div>
+        <div class="sync-meta" id="syncMetaBox"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: Work Input Board -->
+  <div class="modal-backdrop" id="workModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="workModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="workModalTitle">근무 입력 및 수정</div>
+        <button type="button" class="icon-btn" id="btnCloseWorkModal" aria-label="닫기">&times;</button>
+      </div>
+      <div class="modal-body">
+        <!-- Date -->
+        <div class="form-group">
+          <label class="form-label" for="workDate">근무일</label>
+          <div class="date-nav-row">
+            <button type="button" class="btn btn-outline btn-sm" id="btnWorkDatePrev">&lt; 이전날</button>
+            <input type="date" id="workDate" class="form-control" />
+            <button type="button" class="btn btn-outline btn-sm" id="btnWorkDateNext">다음날 &gt;</button>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <!-- Center Category -->
+          <div class="form-group">
+            <label class="form-label" for="workCenterType">센터구분</label>
+            <select id="workCenterType" class="form-control">
+              <option value="CFS_상온">CFS 상온</option>
+              <option value="CFS_신선">CFS 신선</option>
+              <option value="CLS_FC">CLS FC</option>
+              <option value="CLS_Camp">CLS Camp</option>
+            </select>
+          </div>
+
+          <!-- Center Searchable Input -->
+          <div class="form-group">
+            <label class="form-label">
+              <span>근무센터 (코드순 검색)</span>
+              <button type="button" class="btn-outline btn-sm" id="btnOpenCenterModal" style="padding:1px 6px; font-size:11px; border-radius:6px;">센터추가수정</button>
+            </label>
+            <input type="text" id="workCenterSearch" class="form-control" placeholder="센터명 또는 코드 입력 (예: INC11)" autocomplete="off" />
+            <div class="search-dropdown" id="centerSearchDropdown"></div>
+          </div>
+
+          <!-- Shift -->
+          <div class="form-group">
+            <label class="form-label" for="workShift">근무조</label>
+            <select id="workShift" class="form-control">
+              <option value="주간조">주간조 (Day)</option>
+              <option value="주간숏">주간숏 (Day Short)</option>
+              <option value="오후조">오후조 (Swing)</option>
+              <option value="심야조">심야조 (Night)</option>
+              <option value="심야숏">심야숏 (Night Short)</option>
+            </select>
+          </div>
+
+          <!-- Process -->
+          <div class="form-group">
+            <label class="form-label" for="workProcess">공정선택</label>
+            <select id="workProcess" class="form-control">
+              <option value="IB">IB 입고</option>
+              <option value="OB">OB 출고</option>
+              <option value="HUB">HUB 허브</option>
+              <option value="ICQA">ICQA 재고관리</option>
+              <option value="QC">QC 검품</option>
+              <option value="Auto">Auto 자동화</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="workDetail">세부근무내용</label>
+          <input type="text" id="workDetail" class="form-control" placeholder="예: 2층 피킹, 워터스파이더 등" />
+        </div>
+
+        <!-- Times & Quick Select -->
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="workStartTime">
+              <span>시작시간</span>
+              <span class="tag tag-warn" id="badgeEarlyStart" style="display:none;">조출</span>
+            </label>
+            <input type="time" id="workStartTime" class="form-control" readonly />
+            <div class="quick-btn-row" id="quickStartRow"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="workEndTime">
+              <span>종료시간</span>
+              <span class="tag tag-warn" id="badgeOvertime" style="display:none;">연장</span>
+            </label>
+            <input type="time" id="workEndTime" class="form-control" readonly />
+            <div class="quick-btn-row" id="quickEndRow"></div>
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:10px;">
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; cursor:pointer;">
+            <input type="checkbox" id="workIsHoliday" />
+            <span>법정공휴일 / 6일차 특근 적용</span>
+          </label>
+          <span class="card-sub" id="workBreakHint">휴게시간: 1시간 (CFS 기본)</span>
+        </div>
+
+        <div class="wage-warn-box" id="wageWarnBox"></div>
+
+        <!-- Allowances -->
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="workIncentive">인센티브 (과세, 원)</label>
+            <input type="number" id="workIncentive" class="form-control" value="0" min="0" step="1000" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="workTransport">교통비지원 (비과세, 원)</label>
+            <input type="number" id="workTransport" class="form-control" value="0" min="0" step="500" />
+          </div>
+        </div>
+
+        <!-- Auto Wage Breakdown -->
+        <div class="calc-panel">
+          <div class="calc-row"><span>기본 근무시간</span><span id="calcBaseTime">-</span></div>
+          <div class="calc-row"><span>실제 근무시간 (휴게 제외)</span><span id="calcActualHours">-</span></div>
+          <div class="calc-row"><span>조출 / 연장 여부</span><span id="calcEarlyOt">없음</span></div>
+          <div class="calc-row"><span>기본 일급 (임금표 조회)</span><span id="calcBasePay">0원</span></div>
+          <div class="calc-row"><span>조출/연장 추가 수당</span><span id="calcExtraPay">0원</span></div>
+          <div class="calc-row"><span>예상 주휴수당 (법인별 주5일 기준)</span><span id="calcWeeklyHoliday">0원</span></div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="workGrossPay">급여세전액 (수정 가능, 원)</label>
+            <input type="number" id="workGrossPay" class="form-control" min="0" step="10" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="workNetPay">
+              <span id="netPayLabel">예상 세후액 (수정 가능, 원)</span>
+            </label>
+            <input type="number" id="workNetPay" class="form-control" min="0" step="10" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="workMemo">기타 메모</label>
+          <textarea id="workMemo" class="form-control" placeholder="특이사항이나 메모를 입력하세요."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger" id="btnDeleteRecord" style="display:none;">기록삭제</button>
+        <div style="display:flex; gap:8px; margin-left:auto;">
+          <button type="button" class="btn btn-secondary" id="btnCancelWork">취소</button>
+          <button type="button" class="btn btn-primary" id="btnSaveWork">저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Center Add/Edit -->
+  <div class="modal-backdrop" id="centerModalBackdrop" role="dialog" aria-modal="true">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <div class="modal-title">센터 추가 / 수정</div>
+        <button type="button" class="icon-btn" id="btnCloseCenterModal" aria-label="닫기">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="ceCorp">법인명</label>
+          <select id="ceCorp" class="form-control">
+            <option value="CFS">CFS</option>
+            <option value="CLS">CLS</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="ceRegion">지역</label>
+          <input type="text" id="ceRegion" class="form-control" placeholder="예: 경기, 인천, 서울" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="ceName">센터명 (한글)</label>
+          <input type="text" id="ceName" class="form-control" placeholder="예: 인천11" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="ceCode">센터코드 (영어)</label>
+          <input type="text" id="ceCode" class="form-control" placeholder="예: INC11" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="ceTemp">온도/유형</label>
+          <select id="ceTemp" class="form-control">
+            <option value="상온">상온</option>
+            <option value="신선">신선</option>
+            <option value="상온반품">상온반품</option>
+            <option value="신선이관">신선이관</option>
+            <option value="신선나우">신선나우</option>
+            <option value="반품">반품</option>
+            <option value="미확인">미확인</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btnCancelCenterModal">취소</button>
+        <button type="button" class="btn btn-primary" id="btnSaveCenter">센터 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Custom Confirm Popup (조출 / 연장 / 삭제) -->
+  <div class="modal-backdrop" id="confirmModalBackdrop" role="dialog" aria-modal="true">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <div class="modal-title" id="confirmModalTitle">확인</div>
+      </div>
+      <div class="modal-body">
+        <p id="confirmModalMessage" style="font-size:15px; font-weight:600; text-align:center; padding:12px 0;"></p>
+      </div>
+      <div class="modal-footer" style="justify-content:center;">
+        <button type="button" class="btn btn-secondary" id="btnConfirmNo" style="min-width:100px;">NO</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmYes" style="min-width:100px;">YES</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Google Account Login (GIS + Manual Fallback) -->
+  <div class="modal-backdrop" id="googleModalBackdrop" role="dialog" aria-modal="true">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <div class="modal-title">구글 계정 연결</div>
+        <button type="button" class="icon-btn" id="btnCloseGoogleModal" aria-label="닫기">&times;</button>
+      </div>
+      <div class="modal-body" id="googleModalBody"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Sync Conflict Resolution -->
+  <div class="modal-backdrop" id="conflictModalBackdrop" role="dialog" aria-modal="true">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <div class="modal-title" style="color:var(--danger);">동기화 충돌 감지</div>
+        <button type="button" class="icon-btn" id="btnCloseConflictModal" aria-label="닫기">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:13px; color:var(--text-sub); margin-bottom:12px;">
+          시트의 데이터 버전이 현재 로컬 기준 버전보다 최신입니다. 어떻게 처리할까요?
+        </p>
+        <div class="calc-panel" style="margin:0 0 12px 0;">
+          <div class="calc-row">
+            <span>로컬 기준 버전</span>
+            <strong id="conflictLocalVer">v0</strong>
+          </div>
+          <div class="calc-row">
+            <span>서버(시트) 최신 버전</span>
+            <strong style="color:var(--danger);" id="conflictServerVer">v1</strong>
+          </div>
+        </div>
+        <p id="conflictMessage" style="font-size:12px; color:var(--text-muted); margin-bottom:14px;"></p>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <button type="button" class="btn btn-primary" id="btnConflictPull">최신 시트 불러오기</button>
+          <button type="button" class="btn btn-danger" id="btnConflictForce">로컬 데이터로 강제 덮어쓰기</button>
+          <button type="button" class="btn btn-secondary" id="btnConflictCancel">취소</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    window.__INITIAL_USER__ = window.__INITIAL_USER__ || { email: '', hasGoogleEmail: false, sheetId: '', sheetUrl: '' };
+  </script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ==========================================================
+         1. SECURITY & UTILITY HELPERS
+         ========================================================== */
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatWon(num) {
+        const n = Number(num) || 0;
+        return n.toLocaleString('ko-KR') + '원';
+      }
+
+      function pad2(n) {
+        return String(n).padStart(2, '0');
+      }
+
+      function toDateStr(d) {
+        return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+      }
+
+      function parseDateStr(str) {
+        const [y, m, d] = str.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      function getYYMM(dateStr) {
+        const [y, m] = dateStr.split('-');
+        return y.slice(2) + m;
+      }
+
+      function showToast(msg, type = '') {
+        const box = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        el.className = 'toast ' + type;
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => { el.remove(); }, 2800);
+      }
+
+      let confirmCallback = null;
+      function openConfirm(title, message, onResult) {
+        document.getElementById('confirmModalTitle').textContent = title;
+        document.getElementById('confirmModalMessage').textContent = message;
+        confirmCallback = onResult;
+        document.getElementById('confirmModalBackdrop').classList.add('open');
+      }
+      function closeConfirm(result) {
+        document.getElementById('confirmModalBackdrop').classList.remove('open');
+        if (typeof confirmCallback === 'function') {
+          const cb = confirmCallback;
+          confirmCallback = null;
+          cb(result);
+        }
+      }
+
+      /* ==========================================================
+         2. STORAGE KEYS (4-PART STRUCTURE)
+         ========================================================== */
+      const KEY_CENTERS = 'couwork_centers';
+      const KEY_SETTINGS = 'couwork_settings';
+      const KEY_WAGES = 'couwork_wages_yearly';
+      const RECORD_PREFIX = 'couwork_records_';
+      const KEY_GAS_SYNC_META = 'couwork_gas_sync_meta';
+      // 필요 시 아래 상수에 실제 Google OAuth 클라이언트 ID를 넣어두면 별도 입력 없이 바로 사용할 수 있습니다.
+      const DEFAULT_GOOGLE_CLIENT_ID = '861279542083-1plsqvgvv1ng9qp32lbjifrdhjrmn1e4.apps.googleusercontent.com';
+
+      /* ==========================================================
+         2-0-A. GOOGLE IDENTITY SERVICES (GIS) HELPER
+         ========================================================== */
+      const GoogleAuthBridge = (() => {
+        let scriptLoadingPromise = null;
+
+        function getClientId() {
+          const fromGlobal = typeof window.COUWORK_GOOGLE_CLIENT_ID === 'string'
+            ? window.COUWORK_GOOGLE_CLIENT_ID.trim()
+            : '';
+          const fromSettings = (state.settings && state.settings.googleClientId)
+            ? String(state.settings.googleClientId).trim()
+            : '';
+          const fromDefault = typeof DEFAULT_GOOGLE_CLIENT_ID === 'string'
+            ? DEFAULT_GOOGLE_CLIENT_ID.trim()
+            : '';
+          return fromGlobal || fromSettings || fromDefault;
+        }
+
+        function loadGisScript() {
+          if (window.google && window.google.accounts && window.google.accounts.id) {
+            return Promise.resolve(true);
+          }
+          if (scriptLoadingPromise) return scriptLoadingPromise;
+
+          scriptLoadingPromise = new Promise((resolve, reject) => {
+            const existing = document.querySelector('script[data-gis-sdk="true"]');
+            if (existing) {
+              existing.addEventListener('load', () => resolve(true));
+              existing.addEventListener('error', () => reject(new Error('Google Identity Services 스크립트 로드 실패')));
+              return;
+            }
+            const s = document.createElement('script');
+            s.src = 'https://accounts.google.com/gsi/client';
+            s.async = true;
+            s.defer = true;
+            s.dataset.gisSdk = 'true';
+            s.onload = () => resolve(true);
+            s.onerror = () => reject(new Error('Google Identity Services 스크립트를 불러올 수 없습니다.'));
+            document.head.appendChild(s);
+          }).catch((err) => {
+            scriptLoadingPromise = null;
+            throw err;
+          });
+
+          return scriptLoadingPromise;
+        }
+
+        function decodeJwtPayload(credential) {
+          const parts = String(credential || '').split('.');
+          if (parts.length < 2) throw new Error('유효하지 않은 Google ID 토큰입니다.');
+          const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+          const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+          const jsonStr = decodeURIComponent(
+            atob(padded)
+              .split('')
+              .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+              .join('')
+          );
+          return JSON.parse(jsonStr);
+        }
+
+        async function signInWithGoogle(overrideClientId) {
+          const clientId = String(overrideClientId || getClientId() || '').trim();
+          if (!clientId) {
+            return {
+              ok: false,
+              error: 'Google OAuth 클라이언트 ID가 설정되지 않았습니다. 설정 화면이나 로그인 창에 클라이언트 ID를 입력하세요.'
+            };
+          }
+
+          await loadGisScript();
+
+          return new Promise((resolve, reject) => {
+            let settled = false;
+            const finishReject = (err) => {
+              if (settled) return;
+              settled = true;
+              reject(err);
+            };
+            const finishResolve = (payload) => {
+              if (settled) return;
+              settled = true;
+              resolve(payload);
+            };
+
+            const onUnhandledFedCmRejection = (event) => {
+              const reasonMsg = String((event && event.reason && (event.reason.message || event.reason)) || '');
+              if (
+                reasonMsg.includes('identity-credentials-get') ||
+                reasonMsg.includes('NotAllowedError') ||
+                reasonMsg.toLowerCase().includes('fedcm')
+              ) {
+                if (typeof event.preventDefault === 'function') {
+                  event.preventDefault();
+                }
+                finishReject(new Error(
+                  '현재 미리보기(iframe) 환경에서는 브라우저 권한 정책(identity-credentials-get)으로 인해 Google 로그인 프롬프트가 차단될 수 있습니다. ' +
+                  'https://couwork.github.io/couwork/ 를 새 브라우저 탭에서 직접 열어 테스트해 주세요.'
+                ));
+              }
+            };
+
+            window.addEventListener('unhandledrejection', onUnhandledFedCmRejection);
+
+            try {
+              window.google.accounts.id.initialize({
+                client_id: clientId,
+                use_fedcm_for_prompt: false,
+                callback: (response) => {
+                  window.removeEventListener('unhandledrejection', onUnhandledFedCmRejection);
+                  try {
+                    if (!response || !response.credential) {
+                      finishReject(new Error('구글 로그인 응답에 credential이 없습니다.'));
+                      return;
+                    }
+                    const payload = decodeJwtPayload(response.credential);
+                    finishResolve({
+                      ok: true,
+                      user: {
+                        name: payload.name || (payload.email ? payload.email.split('@')[0] : 'Google 사용자'),
+                        email: payload.email || '',
+                        sub: payload.sub || '',
+                        provider: 'gis'
+                      }
+                    });
+                  } catch (parseErr) {
+                    finishReject(parseErr);
+                  }
+                }
+              });
+
+              window.google.accounts.id.prompt((notification) => {
+                if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+                  window.removeEventListener('unhandledrejection', onUnhandledFedCmRejection);
+                  const reason = typeof notification.getNotDisplayedReason === 'function'
+                    ? notification.getNotDisplayedReason()
+                    : '';
+                  finishReject(new Error(
+                    `구글 로그인 창이 표시되지 않았습니다 (${reason || '미표시'}). ` +
+                    `새 브라우저 탭(https://couwork.github.io/couwork/)에서 열거나 Cloud Console의 승인된 자바스크립트 원본(https://couwork.github.io)을 확인하세요.`
+                  ));
+                }
+              });
+            } catch (err) {
+              window.removeEventListener('unhandledrejection', onUnhandledFedCmRejection);
+              finishReject(err);
+            }
+          });
+        }
+
+        return {
+          getClientId,
+          loadGisScript,
+          signInWithGoogle
+        };
+      })();
+
+      /* ==========================================================
+         2-0. GAS BRIDGE MODULE (REAL GAS + PREVIEW SIMULATION)
+         ========================================================== */
+      const GasBridge = (() => {
+        function isGasWebApp() {
+          const hasScriptRun = typeof google !== 'undefined'
+            && google.script
+            && typeof google.script.run === 'function';
+          const hasInjectedUser = Boolean(
+            window.__INITIAL_USER__
+            && (window.__INITIAL_USER__.email || window.__INITIAL_USER__.sheetId || window.__INITIAL_USER__.sheetUrl)
+          );
+          return Boolean(hasScriptRun || hasInjectedUser);
+        }
+
+        function getSyncMeta() {
+          try {
+            const raw = localStorage.getItem(KEY_GAS_SYNC_META);
+            const parsed = raw ? JSON.parse(raw) : {};
+            const initUser = window.__INITIAL_USER__ || {};
+            return {
+              email: parsed.email || initUser.email || '',
+              sheetId: parsed.sheetId || initUser.sheetId || '',
+              sheetUrl: parsed.sheetUrl || initUser.sheetUrl || '',
+              dataVersion: Number(parsed.dataVersion || 1),
+              lastSuccessAt: parsed.lastSuccessAt || '',
+              lastErrorAt: parsed.lastErrorAt || '',
+              lastErrorMsg: parsed.lastErrorMsg || ''
+            };
+          } catch (err) {
+            return {
+              email: '',
+              sheetId: '',
+              sheetUrl: '',
+              dataVersion: 1,
+              lastSuccessAt: '',
+              lastErrorAt: '',
+              lastErrorMsg: ''
+            };
+          }
+        }
+
+        function saveSyncMeta(patch) {
+          const next = { ...getSyncMeta(), ...(patch || {}) };
+          localStorage.setItem(KEY_GAS_SYNC_META, JSON.stringify(next));
+          return next;
+        }
+
+        function collectAllPartitions() {
+          const partitions = {};
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (!key) continue;
+            if (
+              key === KEY_CENTERS ||
+              key === KEY_SETTINGS ||
+              key === KEY_WAGES ||
+              key.startsWith(RECORD_PREFIX)
+            ) {
+              try {
+                partitions[key] = JSON.parse(localStorage.getItem(key));
+              } catch (err) {
+                partitions[key] = localStorage.getItem(key);
+              }
+            }
+          }
+          return partitions;
+        }
+
+        function applyPartitionsToLocal(partitions) {
+          if (!partitions || typeof partitions !== 'object') {
+            throw new Error('유효한 파티션 데이터가 없습니다.');
+          }
+          Object.keys(partitions).forEach((key) => {
+            if (
+              key === KEY_CENTERS ||
+              key === KEY_SETTINGS ||
+              key === KEY_WAGES ||
+              key.startsWith(RECORD_PREFIX)
+            ) {
+              const val = partitions[key];
+              if (val !== null && val !== undefined) {
+                localStorage.setItem(key, typeof val === 'string' ? val : JSON.stringify(val));
+              }
+            }
+          });
+        }
+
+        function callGasServer(fnName, payload) {
+          return new Promise((resolve, reject) => {
+            if (typeof google === 'undefined' || !google.script || typeof google.script.run !== 'function') {
+              reject(new Error('Google Apps Script 실행 환경을 찾을 수 없습니다.'));
+              return;
+            }
+            google.script.run
+              .withSuccessHandler((res) => {
+                if (!res || typeof res !== 'object' || typeof res.ok !== 'boolean') {
+                  reject(new Error('GAS 서버 응답 형식이 올바르지 않습니다.'));
+                  return;
+                }
+                resolve(res);
+              })
+              .withFailureHandler((err) => {
+                reject(new Error((err && err.message) || 'GAS 서버 호출 중 오류가 발생했습니다.'));
+              })[fnName](payload);
+          });
+        }
+
+        async function syncSessionInfo(sheetUrl) {
+          const meta = getSyncMeta();
+          const targetUrl = String(sheetUrl || meta.sheetUrl || '').trim();
+
+          if (typeof google !== 'undefined' && google.script && typeof google.script.run === 'function') {
+            try {
+              const res = await callGasServer('apiGetSessionInfo', targetUrl);
+              if (!res.ok) {
+                const errMeta = saveSyncMeta({
+                  lastErrorAt: new Date().toLocaleString('ko-KR'),
+                  lastErrorMsg: res.error || 'GAS 세션 정보를 불러오지 못했습니다.'
+                });
+                return { ok: false, error: errMeta.lastErrorMsg, meta: errMeta };
+              }
+              const okMeta = saveSyncMeta({
+                email: res.userEmail || meta.email,
+                sheetId: res.sheetId || meta.sheetId,
+                sheetUrl: res.sheetUrl || targetUrl || meta.sheetUrl,
+                dataVersion: Number(res.serverVersion || meta.dataVersion || 1),
+                lastSuccessAt: new Date().toLocaleString('ko-KR'),
+                lastErrorMsg: ''
+              });
+              return { ok: true, meta: okMeta };
+            } catch (err) {
+              const errMeta = saveSyncMeta({
+                lastErrorAt: new Date().toLocaleString('ko-KR'),
+                lastErrorMsg: err.message
+              });
+              return { ok: false, error: err.message, meta: errMeta };
+            }
+          }
+
+          if (meta.email || meta.sheetUrl || meta.sheetId) {
+            const okMeta = saveSyncMeta({
+              sheetUrl: targetUrl || meta.sheetUrl,
+              lastSuccessAt: new Date().toLocaleString('ko-KR'),
+              lastErrorMsg: ''
+            });
+            return { ok: true, meta: okMeta };
+          }
+
+          return {
+            ok: false,
+            error: '연결된 GAS 계정 또는 스프레드시트 정보가 없습니다.',
+            meta
+          };
+        }
+
+        function hydrateInitialUser() {
+          const initUser = window.__INITIAL_USER__;
+          if (!initUser || typeof initUser !== 'object') return;
+          if (!initUser.email && !initUser.sheetId && !initUser.sheetUrl) return;
+          const current = getSyncMeta();
+          saveSyncMeta({
+            email: initUser.email || current.email,
+            sheetId: initUser.sheetId || current.sheetId,
+            sheetUrl: initUser.sheetUrl || current.sheetUrl
+          });
+        }
+
+        async function exportToSheet(sheetUrl, options = {}) {
+          const meta = getSyncMeta();
+          const targetUrl = String(sheetUrl || meta.sheetUrl || '').trim();
+          const baseVersion = Number(meta.dataVersion || 1);
+          const forceOverwrite = Boolean(options.forceOverwrite);
+
+          if (typeof google !== 'undefined' && google.script && typeof google.script.run === 'function') {
+            try {
+              const res = await callGasServer('apiPushAll', {
+                sheetIdOrUrl: targetUrl,
+                baseVersion,
+                forceOverwrite,
+                partitions: collectAllPartitions()
+              });
+              if (!res.ok) {
+                const errMeta = saveSyncMeta({
+                  lastErrorAt: new Date().toLocaleString('ko-KR'),
+                  lastErrorMsg: res.error || '시트 내보내기 실패'
+                });
+                return {
+                  ok: false,
+                  code: res.code || 'ERROR',
+                  error: errMeta.lastErrorMsg,
+                  serverVersion: res.serverVersion,
+                  meta: errMeta
+                };
+              }
+              const okMeta = saveSyncMeta({
+                email: res.userEmail || meta.email,
+                sheetId: res.sheetId || meta.sheetId,
+                sheetUrl: res.sheetUrl || targetUrl || meta.sheetUrl,
+                dataVersion: Number(res.serverVersion || baseVersion + 1),
+                lastSuccessAt: new Date().toLocaleString('ko-KR'),
+                lastErrorMsg: ''
+              });
+              return { ok: true, meta: okMeta };
+            } catch (err) {
+              const errMeta = saveSyncMeta({
+                lastErrorAt: new Date().toLocaleString('ko-KR'),
+                lastErrorMsg: err.message
+              });
+              return { ok: false, code: 'ERROR', error: err.message, meta: errMeta };
+            }
+          }
+
+          if (!targetUrl) {
+            const msg = '웹 앱 URL을 먼저 입력하세요.';
+            const errMeta = saveSyncMeta({
+              lastErrorAt: new Date().toLocaleString('ko-KR'),
+              lastErrorMsg: msg
+            });
+            return { ok: false, code: 'INVALID_URL', error: msg, meta: errMeta };
+          }
+
+          if (!forceOverwrite && meta.dataVersion < 2 && options.simulateConflict) {
+            const msg = `동기화 충돌: 시트 버전(v2)이 현재 로컬 기준 버전(v${baseVersion})보다 최신입니다.`;
+            const errMeta = saveSyncMeta({
+              lastErrorAt: new Date().toLocaleString('ko-KR'),
+              lastErrorMsg: msg
+            });
+            return {
+              ok: false,
+              code: 'CONFLICT',
+              error: msg,
+              serverVersion: 2,
+              meta: errMeta
+            };
+          }
+
+          const nextVer = forceOverwrite ? Math.max(baseVersion + 1, 3) : baseVersion + 1;
+          const okMeta = saveSyncMeta({
+            sheetUrl: targetUrl,
+            dataVersion: nextVer,
+            lastSuccessAt: new Date().toLocaleString('ko-KR'),
+            lastErrorMsg: ''
+          });
+          return { ok: true, meta: okMeta };
+        }
+
+        async function importFromSheet(sheetUrl) {
+          const meta = getSyncMeta();
+          const targetUrl = String(sheetUrl || meta.sheetUrl || '').trim();
+
+          if (typeof google !== 'undefined' && google.script && typeof google.script.run === 'function') {
+            try {
+              const res = await callGasServer('apiPullAll', targetUrl);
+              if (!res.ok || !res.partitions || typeof res.partitions !== 'object') {
+                const msg = (res && res.error) || '시트에서 유효한 데이터를 받지 못했습니다.';
+                const errMeta = saveSyncMeta({
+                  lastErrorAt: new Date().toLocaleString('ko-KR'),
+                  lastErrorMsg: msg
+                });
+                return { ok: false, error: msg, meta: errMeta };
+              }
+
+              applyPartitionsToLocal(res.partitions);
+              const okMeta = saveSyncMeta({
+                email: res.userEmail || meta.email,
+                sheetId: res.sheetId || meta.sheetId,
+                sheetUrl: res.sheetUrl || targetUrl || meta.sheetUrl,
+                dataVersion: Number(res.serverVersion || meta.dataVersion || 1),
+                lastSuccessAt: new Date().toLocaleString('ko-KR'),
+                lastErrorMsg: ''
+              });
+              return { ok: true, meta: okMeta };
+            } catch (err) {
+              const errMeta = saveSyncMeta({
+                lastErrorAt: new Date().toLocaleString('ko-KR'),
+                lastErrorMsg: err.message
+              });
+              return { ok: false, error: err.message, meta: errMeta };
+            }
+          }
+
+          if (!targetUrl) {
+            const msg = '불러올 웹 앱 URL을 먼저 입력하세요.';
+            const errMeta = saveSyncMeta({
+              lastErrorAt: new Date().toLocaleString('ko-KR'),
+              lastErrorMsg: msg
+            });
+            return { ok: false, error: msg, meta: errMeta };
+          }
+
+          const nextVer = Math.max(Number(meta.dataVersion || 1), 2);
+          const okMeta = saveSyncMeta({
+            sheetUrl: targetUrl,
+            dataVersion: nextVer,
+            lastSuccessAt: new Date().toLocaleString('ko-KR'),
+            lastErrorMsg: ''
+          });
+          return { ok: true, meta: okMeta };
+        }
+
+        return {
+          isGasWebApp,
+          getSyncMeta,
+          saveSyncMeta,
+          hydrateInitialUser,
+          syncSessionInfo,
+          exportToSheet,
+          importFromSheet
+        };
+      })();
+
+      /* ==========================================================
+         3. INITIAL DATA (CENTERS, HOLIDAYS, WAGE TABLE)
+         ========================================================== */
+      const INITIAL_CENTERS = [
+        { corp: 'CFS', region: '서울', name: '서울1', code: 'SEL1', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '경기광주1', code: 'KKW1', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '경기광주3', code: 'KKW3', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '경기광주5', code: 'KKW5', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '곤지암1', code: 'GON1', temp: '신선' },
+        { corp: 'CFS', region: '경기', name: '곤지암2', code: 'GON2', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '성남2', code: 'SEN2', temp: '신선' },
+        { corp: 'CFS', region: '경기', name: '이천1', code: 'ECH1', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '이천2', code: 'ECH2', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '이천3', code: 'ECH3', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '이천4', code: 'ECH4', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '여주1', code: 'YEO1', temp: '상온반품' },
+        { corp: 'CFS', region: '경기', name: '여주2', code: 'YEO2', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '여주3', code: 'YEO3', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '마장1', code: 'MAJ1', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '호법1', code: 'HOB1', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '양지3', code: 'YAN3', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '양지4', code: 'YAN4', temp: '신선' },
+        { corp: 'CFS', region: '경기', name: '양지5', code: 'YAN5', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '양지7', code: 'YAN7', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '동탄1', code: 'DON1', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '용인1', code: 'YON1', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '용인3', code: 'YON3', temp: '신선이관' },
+        { corp: 'CFS', region: '경기', name: '용인5', code: 'YON5', temp: '신선' },
+        { corp: 'CFS', region: '인천', name: '인천4', code: 'INC4', temp: '상온' },
+        { corp: 'CFS', region: '인천', name: '인천5', code: 'INC5', temp: '상온' },
+        { corp: 'CFS', region: '인천', name: '인천11', code: 'INC11', temp: '신선' },
+        { corp: 'CFS', region: '인천', name: '인천12', code: 'INC12', temp: '신선' },
+        { corp: 'CFS', region: '인천', name: '인천13', code: 'INC13', temp: '상온' },
+        { corp: 'CFS', region: '인천', name: '인천14', code: 'INC14', temp: '상온' },
+        { corp: 'CFS', region: '인천', name: '인천15', code: 'INC15', temp: '신선' },
+        { corp: 'CFS', region: '인천', name: '인천16', code: 'INC16', temp: '상온' },
+        { corp: 'CFS', region: '인천', name: '인천17', code: 'INC17', temp: '신선이관' },
+        { corp: 'CFS', region: '인천', name: '인천22', code: 'INC22', temp: '신선' },
+        { corp: 'CFS', region: '인천', name: '인천26', code: 'INC26', temp: '상온' },
+        { corp: 'CFS', region: '인천', name: '인천28', code: 'INC28', temp: '상온' },
+        { corp: 'CFS', region: '인천', name: '인천30', code: 'INC30', temp: '상온' },
+        { corp: 'CFS', region: '인천', name: '인천36', code: 'INC36', temp: '상온' },
+        { corp: 'CFS', region: '인천', name: '인천37', code: 'INC37', temp: '신선' },
+        { corp: 'CFS', region: '인천', name: '인천39', code: 'INC39', temp: '신선이관' },
+        { corp: 'CFS', region: '인천', name: '인천45', code: 'INC45', temp: '상온' },
+        { corp: 'CFS', region: '인천', name: '인천47', code: 'INC47', temp: '상온' },
+        { corp: 'CFS', region: '인천', name: '인천49', code: 'INC49', temp: '상온반품' },
+        { corp: 'CFS', region: '인천', name: '인천TW1', code: 'INC_TW1', temp: '상온' },
+        { corp: 'CFS', region: '인천', name: '인천50', code: 'INC50', temp: '상온' },
+        { corp: 'CFS', region: '인천', name: '인천51', code: 'INC51', temp: '신선' },
+        { corp: 'CFS', region: '인천', name: '인천52', code: 'INC52', temp: '신선' },
+        { corp: 'CFS', region: '경기', name: '고양1', code: 'GOY1', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '고양3', code: 'GOY3', temp: '반품' },
+        { corp: 'CFS', region: '경기', name: '부천1', code: 'BUC1', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '부천2', code: 'BUC2', temp: '신선' },
+        { corp: 'CFS', region: '경기', name: '시흥1', code: 'SIH1', temp: '신선' },
+        { corp: 'CFS', region: '경기', name: '시흥2', code: 'SIH2', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '시흥3', code: 'SIH3', temp: '상온반품' },
+        { corp: 'CFS', region: '경기', name: '안산2', code: 'SAN2', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '안산3', code: 'SAN3', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '안성4', code: 'ANS4', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '안성5', code: 'ANS5', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '안성8', code: 'ANS8', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '평택1', code: 'PYT1', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '평택2', code: 'PYT2', temp: '신선' },
+        { corp: 'CFS', region: '경기', name: '평택4', code: 'PYT4', temp: '미확인' },
+        { corp: 'CFS', region: '경기', name: '평택5', code: 'PYT5', temp: '미확인' },
+        { corp: 'CFS', region: '대전', name: '대전1', code: 'DAJ1', temp: '신선' },
+        { corp: 'CFS', region: '충청', name: '천안1', code: 'CHA1', temp: '상온' },
+        { corp: 'CFS', region: '충청', name: '천안2', code: 'CHA2', temp: '상온' },
+        { corp: 'CFS', region: '충청', name: '천안3', code: 'CHA3', temp: '상온' },
+        { corp: 'CFS', region: '충청', name: '천안6', code: 'CHA6', temp: '상온' },
+        { corp: 'CFS', region: '충청', name: '천안8', code: 'CHA8', temp: '상온' },
+        { corp: 'CFS', region: '충청', name: '목천1', code: 'MCN1', temp: '상온' },
+        { corp: 'CFS', region: '충청', name: '금왕2', code: 'GEW2', temp: '상온' },
+        { corp: 'CFS', region: '충청', name: '금왕3', code: 'GEW3', temp: '상온' },
+        { corp: 'CFS', region: '대구', name: '대구1', code: 'DAE1', temp: '상온' },
+        { corp: 'CFS', region: '대구', name: '대구2', code: 'DAE2', temp: '상온' },
+        { corp: 'CFS', region: '대구', name: '대구3', code: 'DAE3', temp: '상온' },
+        { corp: 'CFS', region: '대구', name: '대구4', code: 'DAE4', temp: '신선' },
+        { corp: 'CFS', region: '대구', name: '대구6', code: 'DAE6', temp: '상온' },
+        { corp: 'CFS', region: '대구', name: '대구7', code: 'DAE7', temp: '상온' },
+        { corp: 'CFS', region: '대구', name: '대구8', code: 'DAE8', temp: '상온' },
+        { corp: 'CFS', region: '경북', name: '경산1', code: 'GYS1', temp: '신선' },
+        { corp: 'CFS', region: '경북', name: '경산2', code: 'GYS2', temp: '상온반품' },
+        { corp: 'CFS', region: '경남', name: '양산1', code: 'YAS1', temp: '상온' },
+        { corp: 'CFS', region: '경남', name: '창원1', code: 'CHW1', temp: '상온' },
+        { corp: 'CFS', region: '경남', name: '창원2', code: 'CHW2', temp: '신선' },
+        { corp: 'CFS', region: '경남', name: '창원3', code: 'CHW3', temp: '상온' },
+        { corp: 'CFS', region: '경남', name: '창원4', code: 'CHW4', temp: '상온' },
+        { corp: 'CFS', region: '전라', name: '광주1', code: 'GWJ1', temp: '신선' },
+        { corp: 'CFS', region: '전라', name: '광주2', code: 'GWJ2', temp: '상온' },
+        { corp: 'CFS', region: '전라', name: '광주3', code: 'GWJ3', temp: '신선' },
+        { corp: 'CFS', region: '전라', name: '광주4', code: 'GWJ4', temp: '상온' },
+        { corp: 'CFS', region: '전라', name: '광주5', code: 'GWJ5', temp: '상온' },
+        { corp: 'CLS', region: '서울', name: '서초1', code: 'SCH1', temp: '상온' },
+        { corp: 'CLS', region: '서울', name: '송파3', code: 'SPA3', temp: '신선' },
+        { corp: 'CLS', region: '서울', name: '성수1', code: 'SSU1', temp: '신선나우' },
+        { corp: 'CLS', region: '서울', name: '논현1', code: 'NON1', temp: '상온' },
+        { corp: 'CLS', region: '서울', name: '삼선1', code: 'SAM1', temp: '상온' },
+        { corp: 'CLS', region: '서울', name: '장안1', code: 'JAA1', temp: '상온' },
+        { corp: 'CLS', region: '경기', name: '부천3', code: 'BUC3', temp: '상온' },
+        { corp: 'CLS', region: '경기', name: '안양1', code: 'AYG1', temp: '상온' },
+        { corp: 'CLS', region: '경기', name: '김포1', code: 'GMP1', temp: '상온' },
+        { corp: 'CLS', region: '경기', name: '일산2', code: 'ISN2', temp: '상온' },
+        { corp: 'CLS', region: '경기', name: '일산5', code: 'ISN5', temp: '상온' },
+        { corp: 'CLS', region: '경기', name: '군포1', code: 'GUN1', temp: '상온' },
+        { corp: 'CLS', region: '경기', name: '동천1', code: 'DCH1', temp: '신선나우' },
+        { corp: 'CLS', region: '경기', name: '야탑1', code: 'YAT1', temp: '상온' },
+        { corp: 'CLS', region: '경기', name: '남양주2', code: 'NYJ2', temp: '상온' },
+        { corp: 'CLS', region: '경기', name: '남양주3', code: 'NYJ3', temp: '상온' },
+        { corp: 'CLS', region: '인천', name: '인천2', code: 'ICH2', temp: '상온' },
+        { corp: 'CLS', region: '인천', name: '인천20', code: 'INC20', temp: '상온' },
+        { corp: 'CLS', region: '인천', name: '인천34', code: 'INC34', temp: '상온' },
+        { corp: 'CLS', region: '인천', name: '도화2', code: 'DOH2', temp: '신선이관' }
+      ];
+
+      const KR_HOLIDAYS = {
+        2026: [
+          '2026-01-01', '2026-02-16', '2026-02-17', '2026-02-18',
+          '2026-03-01', '2026-03-02', '2026-05-05', '2026-05-24',
+          '2026-05-25', '2026-06-06', '2026-08-15', '2026-08-17',
+          '2026-09-24', '2026-09-25', '2026-09-26', '2026-10-03',
+          '2026-10-05', '2026-10-09', '2026-12-25'
+        ]
+      };
+
+      const WAGE_RULES = [
+        { centerType: 'CFS_상온', shift: '주간조', procGroup: 'GENERAL', start: '08:00', end: '18:00', base: 98040, holiday: 144480 },
+        { centerType: 'CFS_상온', shift: '주간조', procGroup: 'HUB', start: '08:00', end: '18:00', base: 100130, holiday: 147560 },
+        { centerType: 'CFS_상온', shift: '오후조', procGroup: 'GENERAL', start: '18:00', end: '04:00', base: 123840, holiday: 170280 },
+        { centerType: 'CFS_상온', shift: '오후조', procGroup: 'HUB', start: '18:00', end: '04:00', base: 125280, holiday: 172260 },
+        { centerType: 'CFS_상온', shift: '오후조', procGroup: 'GENERAL', start: '19:00', end: '04:00', base: 108360, holiday: 149640 },
+        { centerType: 'CFS_상온', shift: '오후조', procGroup: 'HUB', start: '19:00', end: '04:00', base: 111615, holiday: 154135 },
+        { centerType: 'CFS_상온', shift: '오후조', procGroup: 'HUB', start: '19:00', end: '06:00', base: 154135, holiday: 207285 },
+        { centerType: 'CFS_상온', shift: '심야조', procGroup: 'HUB', start: '20:00', end: '05:00', base: 114840, holiday: 156600 },
+        { centerType: 'CFS_상온', shift: '심야조', procGroup: 'HUB', start: '21:00', end: '06:00', base: 121785, holiday: 164145 },
+        { centerType: 'CFS_신선', shift: '주간조', procGroup: 'GENERAL', start: '08:00', end: '17:00', base: 83120, holiday: 124680 },
+        { centerType: 'CFS_신선', shift: '주간숏', procGroup: 'GENERAL', start: '08:00', end: '12:30', base: 41560, holiday: 62340 },
+        { centerType: 'CFS_신선', shift: '오후조', procGroup: 'GENERAL', start: '17:00', end: '02:00', base: 103900, holiday: 145460 },
+        { centerType: 'CFS_신선', shift: '심야조', procGroup: 'GENERAL', start: '21:00', end: '06:00', base: 119485, holiday: 161045 },
+        { centerType: 'CFS_신선', shift: '심야숏', procGroup: 'GENERAL', start: '21:00', end: '02:00', base: 64938, holiday: 88316 },
+        { centerType: 'CFS_신선', shift: '주간조', procGroup: 'HUB', start: '08:00', end: '17:00', base: 85040, holiday: 127560 },
+        { centerType: 'CFS_신선', shift: '주간숏', procGroup: 'HUB', start: '08:00', end: '12:30', base: 42520, holiday: 63780 },
+        { centerType: 'CFS_신선', shift: '오후조', procGroup: 'HUB', start: '17:00', end: '02:00', base: 105900, holiday: 148260 },
+        { centerType: 'CFS_신선', shift: '심야조', procGroup: 'HUB', start: '21:00', end: '06:00', base: 121785, holiday: 164145 },
+        { centerType: 'CFS_신선', shift: '심야숏', procGroup: 'HUB', start: '21:00', end: '02:00', base: 66188, holiday: 90016 },
+        { centerType: 'CFS_신선', shift: '오후조', procGroup: 'GENERAL', start: '17:30', end: '02:30', base: 106498, holiday: 14058 },
+        { centerType: 'CFS_신선', shift: '오후조', procGroup: 'GENERAL', start: '15:00', end: '00:00', base: 93510, holiday: 135070 },
+        { centerType: 'CFS_신선', shift: '심야조', procGroup: 'GENERAL', start: '20:00', end: '06:00', base: 135070, holiday: 176630 },
+        { centerType: 'CFS_신선', shift: '오후조', procGroup: 'HUB', start: '17:30', end: '02:30', base: 108548, holiday: 150980 },
+        { centerType: 'CFS_신선', shift: '주간숏', procGroup: 'GENERAL', start: '08:00', end: '11:30', base: 36365, holiday: 54548 },
+        { centerType: 'CFS_신선', shift: '심야숏', procGroup: 'GENERAL', start: '21:00', end: '02:30', base: 72730, holiday: 98705 },
+        { centerType: 'CFS_신선', shift: '주간숏', procGroup: 'HUB', start: '08:00', end: '11:30', base: 37205, holiday: 55808 },
+        { centerType: 'CFS_신선', shift: '심야숏', procGroup: 'HUB', start: '21:00', end: '02:30', base: 74130, holiday: 100605 },
+        { centerType: 'CLS_FC', shift: '오후조', procGroup: 'ANY', start: '19:00', end: '01:00', base: 72240, holiday: null },
+        { centerType: 'CLS_FC', shift: '오후조', procGroup: 'ANY', start: '18:00', end: '01:30', base: 90300, holiday: null },
+        { centerType: 'CLS_FC', shift: '오후조', procGroup: 'ANY', start: '18:00', end: '01:00', base: 79980, holiday: null },
+        { centerType: 'CLS_FC', shift: '심야조', procGroup: 'ANY', start: '01:00', end: '08:00', base: 90300, holiday: null },
+        { centerType: 'CLS_FC', shift: '심야조', procGroup: 'ANY', start: '01:00', end: '09:00', base: null, holiday: null, ambiguous: true },
+        { centerType: 'CLS_FC', shift: '주간조', procGroup: 'ANY', start: '09:00', end: '19:00', base: 98040, holiday: null },
+        { centerType: 'CLS_FC', shift: '주간조', procGroup: 'ANY', start: '08:00', end: '18:00', base: 98040, holiday: null },
+        { centerType: 'CLS_FC', shift: '주간조', procGroup: 'ANY', start: '09:00', end: '18:00', base: 82560, holiday: null },
+        { centerType: 'CLS_FC', shift: '주간숏', procGroup: 'ANY', start: '09:00', end: '13:30', base: 41280, holiday: null },
+        { centerType: 'CLS_FC', shift: '주간숏', procGroup: 'ANY', start: '08:00', end: '13:30', base: 51600, holiday: null },
+        { centerType: 'CLS_FC', shift: '주간숏', procGroup: 'ANY', start: '12:00', end: '18:00', base: 56760, holiday: null }
+      ];
+
+      /* ==========================================================
+         4. STATE & STORAGE HELPERS
+         ========================================================== */
+      const state = {
+        view: 'main',
+        calYear: 2026,
+        calMonth: 11,
+        annualYear: 2026,
+        settingsYear: 2026,
+        centerTab: 'active',
+        centers: [],
+        settings: {
+          annualLeaveDay: 15,
+          centerDisplayMode: 'ko',
+          sheetUrl: '',
+          googleClientId: '',
+          googleUser: null
+        },
+        wagesYearly: {},
+        editingRecord: null,
+        baseStartTime: '08:00',
+        baseEndTime: '18:00',
+        isEarlyStart: false,
+        isOvertime: false,
+        netPayManuallyEdited: false,
+        grossPayManuallyEdited: false
+      };
+
+      function loadAllStorage() {
+        try {
+          const cRaw = localStorage.getItem(KEY_CENTERS);
+          state.centers = cRaw ? JSON.parse(cRaw) : [...INITIAL_CENTERS];
+        } catch (err) {
+          state.centers = [...INITIAL_CENTERS];
+        }
+
+        try {
+          const sRaw = localStorage.getItem(KEY_SETTINGS);
+          if (sRaw) state.settings = { ...state.settings, ...JSON.parse(sRaw) };
+        } catch (err) {
+          // 기본값 유지
+        }
+
+        try {
+          const wRaw = localStorage.getItem(KEY_WAGES);
+          state.wagesYearly = wRaw ? JSON.parse(wRaw) : {};
+        } catch (err) {
+          state.wagesYearly = {};
+        }
+
+        if (!state.wagesYearly[2026]) {
+          state.wagesYearly[2026] = { cfsFc: 10390, cfsHub: 10630, cls: 10320 };
+        }
+
+        GasBridge.hydrateInitialUser();
+        const syncMeta = GasBridge.getSyncMeta();
+        if (syncMeta.sheetUrl && !state.settings.sheetUrl) {
+          state.settings.sheetUrl = syncMeta.sheetUrl;
+        }
+        if (syncMeta.email && !state.settings.googleUser) {
+          state.settings.googleUser = {
+            name: syncMeta.email.split('@')[0] || 'GAS 사용자',
+            email: syncMeta.email
+          };
+        }
+      }
+
+      function saveCenters() {
+        localStorage.setItem(KEY_CENTERS, JSON.stringify(state.centers));
+      }
+
+      function saveSettings() {
+        localStorage.setItem(KEY_SETTINGS, JSON.stringify(state.settings));
+      }
+
+      function saveWages() {
+        localStorage.setItem(KEY_WAGES, JSON.stringify(state.wagesYearly));
+      }
+
+      function getRecordsByYYMM(yymm) {
+        try {
+          const raw = localStorage.getItem(RECORD_PREFIX + yymm);
+          return raw ? JSON.parse(raw) : [];
+        } catch (err) {
+          return [];
+        }
+      }
+
+      function saveRecordsByYYMM(yymm, list) {
+        localStorage.setItem(RECORD_PREFIX + yymm, JSON.stringify(list));
+      }
+
+      function getAllRecords() {
+        const all = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (key && key.startsWith(RECORD_PREFIX)) {
+            try {
+              const arr = JSON.parse(localStorage.getItem(key));
+              if (Array.isArray(arr)) all.push(...arr);
+            } catch (err) {
+              // 무시
+            }
+          }
+        }
+        return all;
+      }
+
+      function getRecordByDate(dateStr) {
+        const list = getRecordsByYYMM(getYYMM(dateStr));
+        return list.find((r) => r.date === dateStr) || null;
+      }
+
+      function upsertRecord(record) {
+        const yymm = getYYMM(record.date);
+        const list = getRecordsByYYMM(yymm);
+        const idx = list.findIndex((r) => r.date === record.date);
+        if (idx >= 0) list[idx] = record;
+        else list.push(record);
+        saveRecordsByYYMM(yymm, list);
+      }
+
+      function deleteRecordByDate(dateStr) {
+        const yymm = getYYMM(dateStr);
+        const list = getRecordsByYYMM(yymm).filter((r) => r.date !== dateStr);
+        saveRecordsByYYMM(yymm, list);
+      }
+
+      /* ==========================================================
+         5. WAGE & CALCULATION ENGINE
+         ========================================================== */
+      function timeToMinutes(t) {
+        if (!t || !t.includes(':')) return 0;
+        const [h, m] = t.split(':').map(Number);
+        return h * 60 + m;
+      }
+
+      function calcDurationHours(startStr, endStr) {
+        let s = timeToMinutes(startStr);
+        let e = timeToMinutes(endStr);
+        if (e <= s) e += 24 * 60;
+        return (e - s) / 60;
+      }
+
+      function getBreakHours(centerType, shift) {
+        if (centerType.startsWith('CLS')) return 0.5;
+        if (shift.includes('숏')) return 0.5;
+        return 1.0;
+      }
+
+      function getProcGroup(proc) {
+        return proc === 'HUB' ? 'HUB' : 'GENERAL';
+      }
+
+      function lookupWageRule(centerType, shift, proc, startTime, endTime, isHoliday) {
+        const procGroup = getProcGroup(proc);
+        const candidates = WAGE_RULES.filter((r) => {
+          if (r.centerType !== centerType) return false;
+          if (r.shift !== shift) return false;
+          if (r.start !== startTime || r.end !== endTime) return false;
+          if (r.procGroup !== 'ANY' && r.procGroup !== procGroup) return false;
+          return true;
+        });
+
+        if (candidates.length === 0) {
+          return { status: 'MISSING', amount: 0, message: '임금 확인 필요: 등록된 근무시간/공정 조합이 없습니다.' };
+        }
+        if (candidates.some((c) => c.ambiguous)) {
+          return { status: 'AMBIGUOUS', amount: 0, message: '임금 확인 필요: 01:00~09:00 복수 임금 존재 (세전액 직접 입력 권장)' };
+        }
+
+        const rule = candidates[0];
+        if (isHoliday) {
+          if (rule.holiday === null || rule.holiday === undefined) {
+            return { status: 'NO_HOLIDAY', amount: rule.base || 0, message: '임금 확인 필요: 공휴일 임금 미등록(기본일급 기준 표시)' };
+          }
+          return { status: 'OK', amount: rule.holiday, message: '' };
+        }
+        return { status: 'OK', amount: rule.base, message: '' };
+      }
+
+      function getHourlyRate(year, centerType, proc) {
+        const yWages = state.wagesYearly[year] || { cfsFc: 10390, cfsHub: 10630, cls: 10320 };
+        if (centerType.startsWith('CLS')) return Number(yWages.cls) || 10320;
+        if (proc === 'HUB') return Number(yWages.cfsHub) || 10630;
+        return Number(yWages.cfsFc) || 10390;
+      }
+
+      function calculateWorkDraft() {
+        const dateStr = document.getElementById('workDate').value || '2026-12-18';
+        const year = Number(dateStr.split('-')[0]) || 2026;
+        const centerType = document.getElementById('workCenterType').value;
+        const shift = document.getElementById('workShift').value;
+        const proc = document.getElementById('workProcess').value;
+        const startTime = document.getElementById('workStartTime').value || '08:00';
+        const endTime = document.getElementById('workEndTime').value || '18:00';
+        const isHoliday = document.getElementById('workIsHoliday').checked;
+        const incentive = Math.max(0, Number(document.getElementById('workIncentive').value) || 0);
+        const transport = Math.max(0, Number(document.getElementById('workTransport').value) || 0);
+
+        const breakHrs = getBreakHours(centerType, shift);
+        const baseGrossHrs = Math.max(0, calcDurationHours(state.baseStartTime, state.baseEndTime) - breakHrs);
+        const actualGrossHrs = Math.max(0, calcDurationHours(startTime, endTime) - breakHrs);
+        const extraHrs = Math.max(0, Number((actualGrossHrs - baseGrossHrs).toFixed(2)));
+        const hourlyRate = getHourlyRate(year, centerType, proc);
+
+        const ruleResult = lookupWageRule(centerType, shift, proc, state.baseStartTime, state.baseEndTime, isHoliday);
+        const basePay = ruleResult.status === 'OK' || ruleResult.status === 'NO_HOLIDAY' ? Number(ruleResult.amount) || 0 : 0;
+        const extraPay = (state.isEarlyStart || state.isOvertime) && extraHrs > 0
+          ? Math.round(extraHrs * hourlyRate * 1.5)
+          : 0;
+
+        const weekInfo = estimateWeeklyHolidayForDate(dateStr, centerType.startsWith('CLS') ? 'CLS' : 'CFS', basePay + extraPay);
+        const autoGross = basePay + extraPay + incentive + transport;
+
+        let grossPay = autoGross;
+        if (state.grossPayManuallyEdited) {
+          grossPay = Math.max(0, Number(document.getElementById('workGrossPay').value) || 0);
+        } else {
+          document.getElementById('workGrossPay').value = grossPay;
+        }
+
+        const autoNet = estimateNetForSingleShift(dateStr, centerType.startsWith('CLS') ? 'CLS' : 'CFS', grossPay, transport);
+        let netPay = autoNet;
+        if (state.netPayManuallyEdited) {
+          netPay = Math.max(0, Number(document.getElementById('workNetPay').value) || 0);
+        } else {
+          document.getElementById('workNetPay').value = netPay;
+        }
+
+        const warnBox = document.getElementById('wageWarnBox');
+        if (ruleResult.message) {
+          warnBox.textContent = ruleResult.message;
+          warnBox.classList.add('show');
+        } else {
+          warnBox.textContent = '';
+          warnBox.classList.remove('show');
+        }
+
+        document.getElementById('workBreakHint').textContent = `휴게시간: ${breakHrs}시간`;
+        document.getElementById('calcBaseTime').textContent = `${state.baseStartTime}~${state.baseEndTime} (${baseGrossHrs.toFixed(1)}h)`;
+        document.getElementById('calcActualHours').textContent = `${actualGrossHrs.toFixed(1)}시간`;
+
+        const flags = [];
+        if (state.isEarlyStart) flags.push('조출');
+        if (state.isOvertime) flags.push('연장');
+        document.getElementById('calcEarlyOt').textContent = flags.length ? flags.join(' + ') : '없음';
+        document.getElementById('badgeEarlyStart').style.display = state.isEarlyStart ? 'inline-flex' : 'none';
+        document.getElementById('badgeOvertime').style.display = state.isOvertime ? 'inline-flex' : 'none';
+
+        document.getElementById('calcBasePay').textContent = formatWon(basePay);
+        document.getElementById('calcExtraPay').textContent = formatWon(extraPay);
+        document.getElementById('calcWeeklyHoliday').textContent = formatWon(weekInfo.allowance);
+        document.getElementById('netPayLabel').textContent = state.netPayManuallyEdited
+          ? '세후액 (사용자 수정됨, 원)'
+          : '예상 세후액 (자동계산, 원)';
+
+        return {
+          baseHours: Number(baseGrossHrs.toFixed(2)),
+          actualHours: Number(actualGrossHrs.toFixed(2)),
+          basePay,
+          extraPay,
+          weeklyHolidayAllowance: weekInfo.allowance,
+          grossPay,
+          netPay,
+          wageStatus: ruleResult.status
+        };
+      }
+
+      function getSundayOfWeek(dateStr) {
+        const d = parseDateStr(dateStr);
+        const day = d.getDay();
+        const sun = new Date(d);
+        sun.setDate(d.getDate() - day);
+        return toDateStr(sun);
+      }
+
+      function estimateWeeklyHolidayForDate(dateStr, corp, currentShiftBasePlusExtra) {
+        const sunStr = getSundayOfWeek(dateStr);
+        const sunDate = parseDateStr(sunStr);
+        const weekDates = [];
+        for (let i = 0; i < 7; i++) {
+          const tmp = new Date(sunDate);
+          tmp.setDate(sunDate.getDate() + i);
+          weekDates.push(toDateStr(tmp));
+        }
+
+        const all = getAllRecords();
+        const map = new Map(all.map((r) => [r.date, r]));
+        map.set(dateStr, { ...(map.get(dateStr) || {}), date: dateStr, corp });
+
+        const corpShifts = weekDates
+          .map((dt) => map.get(dt))
+          .filter((r) => r && (r.corp || 'CFS') === corp);
+
+        if (corpShifts.length < 5) {
+          return { count: corpShifts.length, allowance: 0 };
+        }
+
+        const totalHrs = corpShifts.reduce((acc, r) => acc + (r.date === dateStr ? Number(document.getElementById('calcActualHours')?.textContent?.replace('시간', '')) || Number(r.actualHours) || 8 : Number(r.actualHours) || 8), 0);
+        const totalPay = corpShifts.reduce((acc, r) => acc + (r.date === dateStr ? currentShiftBasePlusExtra : (Number(r.basePay) || 0) + (Number(r.extraPay) || 0)), 0);
+        const avgDaily = totalPay / corpShifts.length;
+        const weeklyTotal = Math.round(avgDaily * (Math.min(totalHrs, 40) / 40));
+        return { count: corpShifts.length, allowance: Math.round(weeklyTotal / corpShifts.length) };
+      }
+
+      function estimateNetForSingleShift(dateStr, corp, grossPay, transport) {
+        const taxable = Math.max(0, grossPay - transport);
+        if (taxable <= 0) return grossPay;
+
+        const all = getAllRecords()
+          .filter((r) => (r.corp || 'CFS') === corp)
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        const idx = all.findIndex((r) => r.date === dateStr);
+        const dayIndex = idx >= 0 ? idx + 1 : all.length + 1;
+
+        if (dayIndex <= 7) {
+          const empIns = Math.round(taxable * 0.009);
+          const indIns = Math.round(taxable * 0.006);
+          return Math.max(0, grossPay - empIns - indIns);
+        }
+        if (dayIndex === 8 || dayIndex === 9) {
+          const workerShare = Math.round(35000);
+          return Math.max(0, grossPay - workerShare);
+        }
+        const fourMajorWorker = Math.round(taxable * 0.094);
+        return Math.max(0, grossPay - fourMajorWorker);
+      }
+
+      function recalculateMonthNetAndWeekly(yymm) {
+        const list = getRecordsByYYMM(yymm);
+        if (!list.length) return;
+
+        ['CFS', 'CLS'].forEach((corp) => {
+          const corpList = list
+            .filter((r) => (r.corp || 'CFS') === corp)
+            .sort((a, b) => a.date.localeCompare(b.date));
+
+          const weekGroups = new Map();
+          corpList.forEach((r) => {
+            const wk = getSundayOfWeek(r.date);
+            if (!weekGroups.has(wk)) weekGroups.set(wk, []);
+            weekGroups.get(wk).push(r);
+          });
+
+          weekGroups.forEach((shifts) => {
+            if (shifts.length >= 5) {
+              const sumPay = shifts.reduce((s, x) => s + (Number(x.basePay) || 0) + (Number(x.extraPay) || 0), 0);
+              const perShift = Math.round((sumPay / shifts.length) / shifts.length);
+              shifts.forEach((x) => { x.weeklyHolidayAllowance = perShift; });
+            } else {
+              shifts.forEach((x) => { x.weeklyHolidayAllowance = 0; });
+            }
+          });
+
+          corpList.forEach((r, i) => {
+            if (r.netPayManual) return;
+            const dayNum = i + 1;
+            const gross = Number(r.grossPay) || 0;
+            const nonTax = Number(r.transport) || 0;
+            const taxable = Math.max(0, gross - nonTax);
+            if (dayNum <= 7) {
+              r.netPay = Math.max(0, gross - Math.round(taxable * 0.015));
+            } else if (dayNum === 8 || dayNum === 9) {
+              r.netPay = Math.max(0, gross - 35000);
+            } else {
+              r.netPay = Math.max(0, gross - Math.round(taxable * 0.094));
+            }
+          });
+        });
+
+        saveRecordsByYYMM(yymm, list);
+      }
+
+      /* ==========================================================
+         6. RENDERING: HEADER, CALENDAR, STATS, ANNUAL, SETTINGS
+         ========================================================== */
+      function renderGoogleBadge() {
+        const btn = document.getElementById('btnGoogleLogin');
+        const syncMeta = GasBridge.getSyncMeta();
+        const activeUser = state.settings.googleUser || (syncMeta.email ? {
+          name: syncMeta.email.split('@')[0] || 'GAS 사용자',
+          email: syncMeta.email
+        } : null);
+
+        if (activeUser && activeUser.email) {
+          btn.classList.add('signed-in');
+          btn.textContent = `✓ ${activeUser.email}`;
+        } else {
+          btn.classList.remove('signed-in');
+          btn.textContent = '구글 로그인';
+        }
+      }
+
+      function formatCenterLabel(record) {
+        const mode = state.settings.centerDisplayMode || 'ko';
+        const found = state.centers.find((c) => c.code === record.centerCode || c.name === record.centerName);
+        if (mode === 'en') {
+          return record.centerCode || (found && found.code) || record.centerName || '-';
+        }
+        return record.centerName || (found && found.name) || record.centerCode || '-';
+      }
+
+      function renderCalendar() {
+        const year = state.calYear;
+        const month = state.calMonth;
+        document.getElementById('calMonthTitle').textContent = `${year}년 ${month + 1}월`;
+        document.getElementById('monthlyStatsTitle').textContent = `${year}년 ${month + 1}월 월간 통계`;
+
+        const firstDay = new Date(year, month, 1);
+        const startDate = new Date(firstDay);
+        startDate.setDate(1 - firstDay.getDay());
+
+        const lastDay = new Date(year, month + 1, 0);
+        const endDate = new Date(lastDay);
+        endDate.setDate(lastDay.getDate() + (6 - lastDay.getDay()));
+
+        const todayStr = toDateStr(new Date());
+        const holidays = new Set(KR_HOLIDAYS[year] || []);
+        const leaveDay = Number(state.settings.annualLeaveDay) || 0;
+
+        const allRecords = getAllRecords();
+        const recordMap = new Map(allRecords.map((r) => [r.date, r]));
+
+        const tbody = document.getElementById('calendarBody');
+        tbody.innerHTML = '';
+
+        const cursor = new Date(startDate);
+        while (cursor <= endDate) {
+          const weekTr = document.createElement('tr');
+          const weekDates = [];
+
+          for (let i = 0; i < 7; i++) {
+            const cellDate = new Date(cursor);
+            const dateStr = toDateStr(cellDate);
+            weekDates.push(dateStr);
+
+            const td = document.createElement('td');
+            const isOtherMonth = cellDate.getMonth() !== month;
+            const dow = cellDate.getDay();
+            td.className = 'cal-cell'
+              + (isOtherMonth ? ' other-month' : '')
+              + (dow === 0 ? ' sun' : '')
+              + (dow === 6 ? ' sat' : '')
+              + (dateStr === todayStr ? ' today' : '')
+              + (leaveDay > 0 && cellDate.getDate() === leaveDay && !isOtherMonth ? ' annual-leave' : '');
+            td.dataset.date = dateStr;
+
+            const topDiv = document.createElement('div');
+            topDiv.className = 'cal-cell-top';
+
+            const daySpan = document.createElement('span');
+            daySpan.className = 'cal-day-num';
+            daySpan.textContent = String(cellDate.getDate());
+            topDiv.appendChild(daySpan);
+
+            if (leaveDay > 0 && cellDate.getDate() === leaveDay && !isOtherMonth) {
+              const leaveBadge = document.createElement('span');
+              leaveBadge.className = 'badge-leave';
+              leaveBadge.textContent = '연차기준';
+              topDiv.appendChild(leaveBadge);
+            } else if (holidays.has(dateStr)) {
+              const holBadge = document.createElement('span');
+              holBadge.className = 'badge-holiday';
+              holBadge.textContent = '공휴일';
+              topDiv.appendChild(holBadge);
+            }
+            td.appendChild(topDiv);
+
+            const rec = recordMap.get(dateStr);
+            if (rec) {
+              const entry = document.createElement('div');
+              const isCls = (rec.corp || '').startsWith('CLS');
+              const isWarn = rec.wageStatus && rec.wageStatus !== 'OK';
+              entry.className = 'cal-entry' + (isCls ? ' cls' : '') + (isWarn ? ' warn' : '');
+
+              const l1 = document.createElement('div');
+              l1.className = 'cal-line-1';
+              l1.textContent = formatCenterLabel(rec);
+
+              const l2 = document.createElement('div');
+              l2.className = 'cal-line-2';
+              l2.textContent = `${rec.process || ''} · ${rec.shift || ''}`;
+
+              const l3 = document.createElement('div');
+              l3.className = 'cal-line-3';
+              l3.textContent = isWarn ? '임금확인필요' : formatWon(rec.grossPay);
+
+              entry.appendChild(l1);
+              entry.appendChild(l2);
+              entry.appendChild(l3);
+              td.appendChild(entry);
+            }
+
+            td.addEventListener('click', () => openWorkModal(dateStr));
+            weekTr.appendChild(td);
+            cursor.setDate(cursor.getDate() + 1);
+          }
+
+          tbody.appendChild(weekTr);
+
+          const summaryTr = document.createElement('tr');
+          const summaryTd = document.createElement('td');
+          summaryTd.colSpan = 7;
+          summaryTd.className = 'week-summary-cell';
+
+          const weekRecs = weekDates.map((d) => recordMap.get(d)).filter(Boolean);
+          const wkHours = weekRecs.reduce((s, r) => s + (Number(r.actualHours) || 0), 0);
+          const wkGross = weekRecs.reduce((s, r) => s + (Number(r.grossPay) || 0) + (Number(r.weeklyHolidayAllowance) || 0), 0);
+          const wkNet = weekRecs.reduce((s, r) => s + (Number(r.netPay) || 0) + (Number(r.weeklyHolidayAllowance) || 0), 0);
+          const wkCenters = rankCenters(weekRecs);
+
+          summaryTd.innerHTML = `
+            <div class="week-summary-flex">
+              <span class="ws-item"><span class="ws-label">주간 근무</span><span class="ws-val">${wkHours.toFixed(1)}시간 (${weekRecs.length}일)</span></span>
+              <span class="ws-item"><span class="ws-label">주간 세전</span><span class="ws-val blue">${formatWon(wkGross)}</span></span>
+              <span class="ws-item"><span class="ws-label">주간 세후</span><span class="ws-val green">${formatWon(wkNet)}</span></span>
+              <span class="ws-item"><span class="ws-label">센터</span><span class="ws-val">${escapeHtml(wkCenters.map((c) => c.label).join(', ') || '-')}</span></span>
+            </div>
+          `;
+          summaryTr.appendChild(summaryTd);
+          tbody.appendChild(summaryTr);
+        }
+
+        renderMonthlyStats(year, month, allRecords);
+      }
+
+      function rankCenters(records) {
+        const counts = new Map();
+        records.forEach((r) => {
+          const label = formatCenterLabel(r);
+          counts.set(label, (counts.get(label) || 0) + 1);
+        });
+        return Array.from(counts.entries())
+          .map(([label, days]) => ({ label, days }))
+          .sort((a, b) => {
+            if (b.days !== a.days) return b.days - a.days;
+            return a.label.localeCompare(b.label, 'ko');
+          });
+      }
+
+      function renderMonthlyStats(year, month, allRecords) {
+        const prefix = `${year}-${pad2(month + 1)}-`;
+        const monthRecs = allRecords.filter((r) => r.date.startsWith(prefix));
+        const totalHours = monthRecs.reduce((s, r) => s + (Number(r.actualHours) || 0), 0);
+        const totalWeeklyHoliday = monthRecs.reduce((s, r) => s + (Number(r.weeklyHolidayAllowance) || 0), 0);
+        const totalGross = monthRecs.reduce((s, r) => s + (Number(r.grossPay) || 0), 0) + totalWeeklyHoliday;
+        const totalNet = monthRecs.reduce((s, r) => s + (Number(r.netPay) || 0), 0) + totalWeeklyHoliday;
+
+        document.getElementById('monthlyStatsGrid').innerHTML = `
+          <div class="stat-box">
+            <div class="stat-label">월간 총 근무시간</div>
+            <div class="stat-value">${totalHours.toFixed(1)}시간</div>
+            <div class="stat-note">총 ${monthRecs.length}일 근무</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">월간 총 세전 (주휴 포함)</div>
+            <div class="stat-value primary">${formatWon(totalGross)}</div>
+            <div class="stat-note">예상 주휴수당 ${formatWon(totalWeeklyHoliday)}</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">월간 총 세후</div>
+            <div class="stat-value success">${formatWon(totalNet)}</div>
+            <div class="stat-note">일별 4대보험 기준 합산</div>
+          </div>
+        `;
+
+        const ranked = rankCenters(monthRecs);
+        const rankEl = document.getElementById('monthlyCenterRank');
+        if (!ranked.length) {
+          rankEl.innerHTML = '<span class="card-sub">이번 달 근무 기록이 없습니다.</span>';
+        } else {
+          rankEl.innerHTML = ranked.map((item, idx) => `
+            <span class="rank-pill">
+              <span class="rank-num">${idx + 1}</span>
+              <span>${escapeHtml(item.label)}</span>
+              <span class="card-sub">${item.days}일</span>
+            </span>
+          `).join('');
+        }
+      }
+
+      function renderCenterStats() {
+        const allRecords = getAllRecords();
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const ninetyDaysAgo = new Date(today);
+        ninetyDaysAgo.setDate(today.getDate() - 90);
+
+        const byCenter = new Map();
+        allRecords.forEach((r) => {
+          const key = r.centerCode || r.centerName;
+          if (!key) return;
+          if (!byCenter.has(key)) {
+            byCenter.set(key, {
+              key,
+              label: formatCenterLabel(r),
+              corp: r.corp || 'CFS',
+              records: []
+            });
+          }
+          byCenter.get(key).records.push(r);
+        });
+
+        const activeList = [];
+        const inactiveList = [];
+
+        byCenter.forEach((item) => {
+          item.records.sort((a, b) => b.date.localeCompare(a.date));
+          const lastDateStr = item.records[0].date;
+          const lastDate = parseDateStr(lastDateStr);
+          const diffDays = Math.max(0, Math.round((today - lastDate) / (1000 * 60 * 60 * 24)));
+          const days90 = item.records.filter((r) => parseDateStr(r.date) >= ninetyDaysAgo).length;
+
+          const entry = { ...item, lastDateStr, diffDays, days90 };
+          if (days90 > 0) activeList.push(entry);
+          else inactiveList.push(entry);
+        });
+
+        activeList.sort((a, b) => {
+          if (b.days90 !== a.days90) return b.days90 - a.days90;
+          return a.label.localeCompare(b.label, 'ko');
+        });
+
+        inactiveList.sort((a, b) => a.label.localeCompare(b.label, 'ko'));
+
+        const listToRender = state.centerTab === 'active' ? activeList : inactiveList;
+        const container = document.getElementById('centerStatsList');
+
+        if (!listToRender.length) {
+          container.innerHTML = `<div class="empty-state">${state.centerTab === 'active' ? '90일 내 근무 이력이 있는 센터가 없습니다.' : '90일 초과 비활성 센터가 없습니다.'}</div>`;
+          return;
+        }
+
+        container.innerHTML = listToRender.map((item) => {
+          const rowsHtml = item.records.map((r) => `
+            <tr>
+              <td>${escapeHtml(r.date)}</td>
+              <td>${escapeHtml(r.process || '-')}</td>
+              <td>${escapeHtml(r.detail || '-')}</td>
+              <td>${Number(r.actualHours || 0).toFixed(1)}h</td>
+              <td>${formatWon(r.grossPay)}</td>
+            </tr>
+          `).join('');
+
+          return `
+            <div class="accordion-item">
+              <button type="button" class="accordion-header" data-acc-toggle>
+                <div class="acc-title">
+                  <span class="tag ${item.corp.startsWith('CLS') ? 'tag-cls' : 'tag-cfs'}">${escapeHtml(item.corp)}</span>
+                  <span>${escapeHtml(item.label)}</span>
+                </div>
+                <div class="acc-meta">
+                  ${state.centerTab === 'active'
+                    ? `<span>90일 내 <strong>${item.days90}일</strong></span><span>최종근무: ${escapeHtml(item.lastDateStr)}</span>`
+                    : `<span>경과 <strong>${item.diffDays}일</strong></span><span>최종근무: ${escapeHtml(item.lastDateStr)}</span>`
+                  }
+                  <span class="acc-chevron">▼</span>
+                </div>
+              </button>
+              <div class="accordion-body">
+                <table class="shift-table">
+                  <thead>
+                    <tr><th>근무일</th><th>공정</th><th>세부공정</th><th>시간</th><th>세전</th></tr>
+                  </thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        container.querySelectorAll('[data-acc-toggle]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            btn.parentElement.classList.toggle('open');
+          });
+        });
+      }
+
+      function renderAnnualOverview() {
+        const y = state.annualYear;
+        document.getElementById('annualYearTitle').textContent = `${y}년`;
+
+        const isLeap = (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
+        const totalYearDays = isLeap ? 366 : 365;
+        const holidays = KR_HOLIDAYS[y] || [];
+        const weekdayHolidays = holidays.filter((hStr) => {
+          const d = parseDateStr(hStr);
+          return d.getFullYear() === y && d.getDay() !== 0 && d.getDay() !== 6;
+        }).length;
+        const scheduledDays = Math.max(1, totalYearDays - 104 - weekdayHolidays);
+
+        const yearRecords = getAllRecords().filter((r) => r.date.startsWith(`${y}-`));
+        const workedDays = yearRecords.length;
+        const ratePct = Math.min(100, Number(((workedDays / scheduledDays) * 100).toFixed(1)));
+        const totalHrs = yearRecords.reduce((s, r) => s + (Number(r.actualHours) || 0), 0);
+        const totalGross = yearRecords.reduce((s, r) => s + (Number(r.grossPay) || 0) + (Number(r.weeklyHolidayAllowance) || 0), 0);
+        const totalNet = yearRecords.reduce((s, r) => s + (Number(r.netPay) || 0) + (Number(r.weeklyHolidayAllowance) || 0), 0);
+
+        document.getElementById('annualSummaryTop').innerHTML = `
+          <div class="stat-box">
+            <div class="stat-label">소정근무일</div>
+            <div class="stat-value">${scheduledDays}일</div>
+            <div class="stat-note">${totalYearDays}일 - 주말(104) - 평일공휴일(${weekdayHolidays})</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">실제 출근 / 출근율</div>
+            <div class="stat-value primary">${workedDays}일 (${ratePct}%)</div>
+            <div class="stat-note">연간 총 ${totalHrs.toFixed(1)}시간</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">연간 총 세전</div>
+            <div class="stat-value">${formatWon(totalGross)}</div>
+            <div class="stat-note">주휴수당 포함</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">연간 총 세후</div>
+            <div class="stat-value success">${formatWon(totalNet)}</div>
+            <div class="stat-note">일별 4대보험 기준</div>
+          </div>
+        `;
+        document.getElementById('annualProgressBar').style.width = `${ratePct}%`;
+
+        const mBody = document.getElementById('annualMonthlyBody');
+        mBody.innerHTML = Array.from({ length: 12 }, (_, idx) => {
+          const mPrefix = `${y}-${pad2(idx + 1)}-`;
+          const mRecs = yearRecords.filter((r) => r.date.startsWith(mPrefix));
+          const mHrs = mRecs.reduce((s, r) => s + (Number(r.actualHours) || 0), 0);
+          const mGross = mRecs.reduce((s, r) => s + (Number(r.grossPay) || 0) + (Number(r.weeklyHolidayAllowance) || 0), 0);
+          const mNet = mRecs.reduce((s, r) => s + (Number(r.netPay) || 0) + (Number(r.weeklyHolidayAllowance) || 0), 0);
+          const mRank = rankCenters(mRecs).map((c) => c.label).join(', ') || '-';
+          return `
+            <tr>
+              <td><strong>${idx + 1}월</strong></td>
+              <td>${mRecs.length}일</td>
+              <td>${mHrs.toFixed(1)}h</td>
+              <td>${formatWon(mGross)}</td>
+              <td>${formatWon(mNet)}</td>
+              <td>${escapeHtml(mRank)}</td>
+            </tr>
+          `;
+        }).join('');
+
+        const centerMap = new Map();
+        yearRecords.forEach((r) => {
+          const key = r.centerCode || r.centerName;
+          if (!centerMap.has(key)) centerMap.set(key, { label: formatCenterLabel(r), records: [] });
+          centerMap.get(key).records.push(r);
+        });
+
+        const accContainer = document.getElementById('annualCenterAccordions');
+        const rankedCenters = Array.from(centerMap.values()).sort((a, b) => b.records.length - a.records.length);
+        if (!rankedCenters.length) {
+          accContainer.innerHTML = '<div class="empty-state">해당 연도의 근무 기록이 없습니다.</div>';
+        } else {
+          accContainer.innerHTML = rankedCenters.map((c) => {
+            const rows = c.records.sort((a, b) => b.date.localeCompare(a.date)).map((r) => `
+              <tr>
+                <td>${escapeHtml(r.date)}</td>
+                <td>${escapeHtml(r.process || '-')}</td>
+                <td>${escapeHtml(r.detail || '-')}</td>
+                <td>${Number(r.actualHours || 0).toFixed(1)}h</td>
+                <td>${formatWon(r.grossPay)}</td>
+              </tr>
+            `).join('');
+            return `
+              <div class="accordion-item">
+                <button type="button" class="accordion-header" data-acc-toggle>
+                  <div class="acc-title"><span>${escapeHtml(c.label)}</span><span class="tag tag-cfs">${c.records.length}일</span></div>
+                  <div class="acc-meta"><span>상세내역 보기</span><span class="acc-chevron">▼</span></div>
+                </button>
+                <div class="accordion-body">
+                  <table class="shift-table">
+                    <thead><tr><th>근무일</th><th>공정</th><th>세부공정</th><th>시간</th><th>세전</th></tr></thead>
+                    <tbody>${rows}</tbody>
+                  </table>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          accContainer.querySelectorAll('[data-acc-toggle]').forEach((btn) => {
+            btn.addEventListener('click', () => btn.parentElement.classList.toggle('open'));
+          });
+        }
+      }
+
+      function renderSettingsView() {
+        const sy = state.settingsYear;
+        document.getElementById('settingsYearTitle').textContent = `${sy}년`;
+        if (!state.wagesYearly[sy]) {
+          state.wagesYearly[sy] = { cfsFc: 10390, cfsHub: 10630, cls: 10320 };
+        }
+        const w = state.wagesYearly[sy];
+        document.getElementById('wageCfsFc').value = w.cfsFc;
+        document.getElementById('wageCfsHub').value = w.cfsHub;
+        document.getElementById('wageCls').value = w.cls;
+
+        document.getElementById('inputAnnualLeaveDay').value = state.settings.annualLeaveDay || '';
+        document.getElementById('inputGoogleClientId').value = state.settings.googleClientId || GoogleAuthBridge.getClientId() || '';
+        document.getElementById('inputSheetUrl').value = state.settings.sheetUrl || '';
+
+        const mode = state.settings.centerDisplayMode || 'ko';
+        document.getElementById('btnModeKo').classList.toggle('active', mode === 'ko');
+        document.getElementById('btnModeEn').classList.toggle('active', mode === 'en');
+
+        const syncMeta = GasBridge.getSyncMeta();
+        const isGas = GasBridge.isGasWebApp();
+        const envBadge = document.getElementById('gasEnvBadge');
+        const envHint = document.getElementById('gasEnvHint');
+        if (isGas) {
+          envBadge.className = 'tag tag-fresh';
+          envBadge.textContent = 'GAS 웹 앱 연결됨';
+          envHint.textContent = syncMeta.email
+            ? `접속 계정: ${syncMeta.email} (사용자별 전용 시트 자동 연결)`
+            : 'Google Apps Script 웹 앱 세션이 활성화되었습니다.';
+        } else {
+          envBadge.className = 'tag tag-warn';
+          envBadge.textContent = 'GAS 미연결 / 미리보기 모드';
+          envHint.textContent = '브라우저 미리보기에서는 가상 동기화 및 충돌 테스트를 실행할 수 있습니다.';
+        }
+
+        document.getElementById('syncMetaBox').innerHTML = `
+          <div><strong>연결 계정:</strong> ${escapeHtml(syncMeta.email || (state.settings.googleUser && state.settings.googleUser.email) || '미연결')}</div>
+          <div><strong>개인 스프레드시트 ID:</strong> ${escapeHtml(syncMeta.sheetId || '-')}</div>
+          <div><strong>개인 스프레드시트 URL:</strong> ${syncMeta.sheetUrl ? `<a href="${escapeHtml(syncMeta.sheetUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary); text-decoration:underline;">${escapeHtml(syncMeta.sheetUrl)}</a>` : '-'}</div>
+          <div><strong>데이터 버전:</strong> v${escapeHtml(syncMeta.dataVersion || 1)}</div>
+          <div><strong>마지막 동기화 성공 시각:</strong> ${escapeHtml(syncMeta.lastSuccessAt || '-')}</div>
+          <div><strong>마지막 동기화 실패 시각:</strong> ${escapeHtml(syncMeta.lastErrorAt || '-')}${syncMeta.lastErrorMsg ? ` (${escapeHtml(syncMeta.lastErrorMsg)})` : ''}</div>
+        `;
+      }
+
+      /* ==========================================================
+         7. WORK INPUT MODAL & QUICK TIME BUTTONS
+         ========================================================== */
+      function getFilteredCenters(query = '') {
+        const typeVal = document.getElementById('workCenterType').value;
+        const q = query.trim().toLowerCase();
+
+        return state.centers
+          .filter((c) => {
+            const corp = c.corp || 'CFS';
+            const temp = c.temp || '';
+            if (typeVal === 'CFS_상온') return corp === 'CFS' && temp.includes('상온');
+            if (typeVal === 'CFS_신선') return corp === 'CFS' && !temp.includes('상온');
+            if (typeVal === 'CLS_FC') return corp === 'CLS' && !temp.includes('나우');
+            if (typeVal === 'CLS_Camp') return corp === 'CLS';
+            return true;
+          })
+          .filter((c) => {
+            if (!q) return true;
+            return (c.code || '').toLowerCase().includes(q)
+              || (c.name || '').toLowerCase().includes(q)
+              || (c.region || '').toLowerCase().includes(q);
+          })
+          .sort((a, b) => (a.code || '').localeCompare(b.code || '', 'en'));
+      }
+
+      function renderCenterDropdown(query = '') {
+        const dd = document.getElementById('centerSearchDropdown');
+        const matches = getFilteredCenters(query).slice(0, 25);
+        if (!matches.length) {
+          dd.innerHTML = '<div class="search-option"><span class="card-sub">일치하는 센터가 없습니다. [센터추가수정]으로 추가하세요.</span></div>';
+        } else {
+          dd.innerHTML = matches.map((c) => `
+            <button type="button" class="search-option" data-code="${escapeHtml(c.code)}" data-name="${escapeHtml(c.name)}">
+              <span><strong>${escapeHtml(c.code)}</strong> · ${escapeHtml(c.name)}</span>
+              <span class="card-sub">${escapeHtml(c.region)} / ${escapeHtml(c.temp)}</span>
+            </button>
+          `).join('');
+          dd.querySelectorAll('.search-option').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const mode = state.settings.centerDisplayMode || 'ko';
+              document.getElementById('workCenterSearch').value = mode === 'en' ? btn.dataset.code : `${btn.dataset.name} (${btn.dataset.code})`;
+              document.getElementById('workCenterSearch').dataset.selectedCode = btn.dataset.code;
+              document.getElementById('workCenterSearch').dataset.selectedName = btn.dataset.name;
+              dd.classList.remove('open');
+              applyDefaultTimesForSelection();
+              calculateWorkDraft();
+            });
+          });
+        }
+        dd.classList.add('open');
+      }
+
+      function applyDefaultTimesForSelection() {
+        const centerType = document.getElementById('workCenterType').value;
+        const shift = document.getElementById('workShift').value;
+        const proc = document.getElementById('workProcess').value;
+        const procGroup = getProcGroup(proc);
+
+        let defStart = '08:00';
+        let defEnd = '18:00';
+
+        if (centerType === 'CFS_상온') {
+          if (shift === '주간조') { defStart = '08:00'; defEnd = '18:00'; }
+          else if (shift === '오후조') { defStart = '18:00'; defEnd = '04:00'; }
+          else if (shift === '심야조') {
+            defStart = procGroup === 'HUB' ? '20:00' : '21:00';
+            defEnd = procGroup === 'HUB' ? '05:00' : '06:00';
+          }
+        } else if (centerType === 'CFS_신선') {
+          if (shift === '주간조') { defStart = '08:00'; defEnd = '17:00'; }
+          else if (shift === '주간숏') { defStart = '08:00'; defEnd = '12:30'; }
+          else if (shift === '오후조') { defStart = '17:00'; defEnd = '02:00'; }
+          else if (shift === '심야조') { defStart = '21:00'; defEnd = '06:00'; }
+          else if (shift === '심야숏') { defStart = '21:00'; defEnd = '02:00'; }
+        } else if (centerType.startsWith('CLS')) {
+          if (shift === '주간조') { defStart = '08:00'; defEnd = '18:00'; }
+          else if (shift === '오후조') { defStart = '18:00'; defEnd = '01:30'; }
+          else if (shift === '심야조') { defStart = '01:00'; defEnd = '09:00'; }
+          else if (shift === '주간숏') { defStart = '09:00'; defEnd = '13:30'; }
+        }
+
+        state.baseStartTime = defStart;
+        state.baseEndTime = defEnd;
+        state.isEarlyStart = false;
+        state.isOvertime = false;
+        state.grossPayManuallyEdited = false;
+        state.netPayManuallyEdited = false;
+
+        document.getElementById('workStartTime').value = defStart;
+        document.getElementById('workEndTime').value = defEnd;
+        document.getElementById('workStartTime').readOnly = true;
+        document.getElementById('workEndTime').readOnly = true;
+
+        renderQuickTimeButtons();
+      }
+
+      function renderQuickTimeButtons() {
+        const centerType = document.getElementById('workCenterType').value;
+        const shift = document.getElementById('workShift').value;
+        const startRow = document.getElementById('quickStartRow');
+        const endRow = document.getElementById('quickEndRow');
+        startRow.innerHTML = '';
+        endRow.innerHTML = '';
+
+        const curStart = document.getElementById('workStartTime').value;
+        const curEnd = document.getElementById('workEndTime').value;
+
+        let startOpts = [];
+        let endOpts = [];
+
+        if (centerType === 'CFS_신선' && shift === '오후조') {
+          startOpts = ['15:00', '17:00', '17:30'];
+        } else if (centerType === 'CFS_상온' && shift === '오후조') {
+          startOpts = ['18:00', '19:00'];
+        } else if (centerType === 'CFS_신선' && shift === '주간숏') {
+          endOpts = ['12:30', '11:30'];
+        } else if (centerType === 'CFS_신선' && shift === '심야숏') {
+          endOpts = ['02:00', '02:30'];
+        }
+
+        startOpts.forEach((t) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'quick-chip' + (curStart === t ? ' active' : '');
+          btn.textContent = t;
+          btn.addEventListener('click', () => {
+            document.getElementById('workStartTime').value = t;
+            state.baseStartTime = t;
+            state.grossPayManuallyEdited = false;
+            state.netPayManuallyEdited = false;
+            renderQuickTimeButtons();
+            calculateWorkDraft();
+          });
+          startRow.appendChild(btn);
+        });
+
+        endOpts.forEach((t) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'quick-chip' + (curEnd === t ? ' active' : '');
+          btn.textContent = t;
+          btn.addEventListener('click', () => {
+            document.getElementById('workEndTime').value = t;
+            state.baseEndTime = t;
+            state.grossPayManuallyEdited = false;
+            state.netPayManuallyEdited = false;
+            renderQuickTimeButtons();
+            calculateWorkDraft();
+          });
+          endRow.appendChild(btn);
+        });
+      }
+
+      function openWorkModal(dateStr) {
+        const targetDate = dateStr || `${state.calYear}-${pad2(state.calMonth + 1)}-18`;
+        document.getElementById('workDate').value = targetDate;
+        loadDateIntoWorkForm(targetDate);
+        document.getElementById('workModalBackdrop').classList.add('open');
+      }
+
+      function getLatestWorkRecord(beforeOrExcludeDate) {
+        const all = typeof getAllRecords === 'function' ? getAllRecords() : [];
+        const candidates = all
+          .filter((r) => r && r.date && (!beforeOrExcludeDate || r.date <= beforeOrExcludeDate))
+          .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        return candidates[0] || null;
+      }
+
+      function loadDateIntoWorkForm(dateStr) {
+        const existing = getRecordByDate(dateStr);
+        const delBtn = document.getElementById('btnDeleteRecord');
+        const searchInput = document.getElementById('workCenterSearch');
+
+        if (existing) {
+          state.editingRecord = existing;
+          delBtn.style.display = 'inline-flex';
+          document.getElementById('workCenterType').value = existing.centerType || 'CFS_신선';
+          searchInput.value = existing.centerName ? `${existing.centerName} (${existing.centerCode || ''})` : (existing.centerCode || '');
+          searchInput.dataset.selectedCode = existing.centerCode || '';
+          searchInput.dataset.selectedName = existing.centerName || '';
+          document.getElementById('workShift').value = existing.shift || '주간조';
+          document.getElementById('workProcess').value = existing.process || 'IB';
+          document.getElementById('workDetail').value = existing.detail || '';
+
+          state.baseStartTime = existing.baseStartTime || existing.startTime || '08:00';
+          state.baseEndTime = existing.baseEndTime || existing.endTime || '17:00';
+          state.isEarlyStart = Boolean(existing.isEarlyStart);
+          state.isOvertime = Boolean(existing.isOvertime);
+
+          const startEl = document.getElementById('workStartTime');
+          const endEl = document.getElementById('workEndTime');
+          startEl.value = existing.startTime || state.baseStartTime;
+          endEl.value = existing.endTime || state.baseEndTime;
+          startEl.readOnly = !state.isEarlyStart;
+          endEl.readOnly = !state.isOvertime;
+
+          document.getElementById('workIsHoliday').checked = Boolean(existing.isHoliday);
+          document.getElementById('workIncentive').value = existing.incentive || 0;
+          document.getElementById('workTransport').value = existing.transport || 0;
+
+          state.grossPayManuallyEdited = Boolean(existing.grossPayManual);
+          state.netPayManuallyEdited = Boolean(existing.netPayManual);
+          document.getElementById('workGrossPay').value = existing.grossPay || 0;
+          document.getElementById('workNetPay').value = existing.netPay || 0;
+          document.getElementById('workMemo').value = existing.memo || '';
+
+          renderQuickTimeButtons();
+          calculateWorkDraft();
+        } else {
+          state.editingRecord = null;
+          delBtn.style.display = 'none';
+          searchInput.value = '';
+          searchInput.dataset.selectedCode = '';
+          searchInput.dataset.selectedName = '';
+          document.getElementById('workDetail').value = '';
+          document.getElementById('workIsHoliday').checked = (KR_HOLIDAYS[Number(dateStr.split('-')[0])] || []).includes(dateStr);
+          document.getElementById('workIncentive').value = 0;
+          document.getElementById('workTransport').value = 0;
+          document.getElementById('workMemo').value = '';
+          const latest = getLatestWorkRecord(dateStr);
+          if (latest) {
+            if (latest.centerType) {
+              document.getElementById('workCenterType').value = latest.centerType;
+            }
+            if (latest.shift) {
+              document.getElementById('workShift').value = latest.shift;
+            }
+            if (latest.process) {
+              document.getElementById('workProcess').value = latest.process;
+            }
+            if (latest.detail !== undefined) {
+              document.getElementById('workDetail').value = latest.detail || '';
+            }
+            state.baseStartTime = latest.baseStartTime || latest.startTime || '08:00';
+            state.baseEndTime = latest.baseEndTime || latest.endTime || '18:00';
+            state.isEarlyStart = Boolean(latest.isEarlyStart);
+            state.isOvertime = Boolean(latest.isOvertime);
+            state.grossPayManuallyEdited = false;
+            state.netPayManuallyEdited = false;
+
+            const startEl = document.getElementById('workStartTime');
+            const endEl = document.getElementById('workEndTime');
+            startEl.value = latest.startTime || state.baseStartTime;
+            endEl.value = latest.endTime || state.baseEndTime;
+            startEl.readOnly = !state.isEarlyStart;
+            endEl.readOnly = !state.isOvertime;
+
+            renderQuickTimeButtons();
+            calculateWorkDraft();
+          } else {
+            applyDefaultTimesForSelection();
+            calculateWorkDraft();
+          }
+        }
+      }
+
+      function closeWorkModal() {
+        document.getElementById('workModalBackdrop').classList.remove('open');
+        document.getElementById('centerSearchDropdown').classList.remove('open');
+      }
+
+      /* ==========================================================
+         8. NAVIGATION & EVENT BINDINGS
+         ========================================================== */
+      function switchView(viewName) {
+        state.view = viewName;
+        document.querySelectorAll('.view-section').forEach((sec) => {
+          sec.classList.toggle('active', sec.id === `view-${viewName}`);
+        });
+        document.querySelectorAll('[data-nav]').forEach((btn) => {
+          if (btn.classList.contains('nav-btn')) {
+            btn.classList.toggle('active', btn.dataset.nav === viewName);
+          }
+        });
+        if (viewName === 'main') renderCalendar();
+        if (viewName === 'centers') renderCenterStats();
+        if (viewName === 'annual') renderAnnualOverview();
+        if (viewName === 'settings') renderSettingsView();
+      }
+
+      function openConflictModal(localVer, serverVer, message) {
+        document.getElementById('conflictLocalVer').textContent = `v${localVer}`;
+        document.getElementById('conflictServerVer').textContent = `v${serverVer}`;
+        document.getElementById('conflictMessage').textContent = message || '';
+        document.getElementById('conflictModalBackdrop').classList.add('open');
+      }
+
+      function closeConflictModal() {
+        document.getElementById('conflictModalBackdrop').classList.remove('open');
+      }
+
+      function bindEvents() {
+        document.querySelectorAll('[data-nav]').forEach((btn) => {
+          btn.addEventListener('click', () => switchView(btn.dataset.nav));
+        });
+
+        document.getElementById('btnOpenNewWork').addEventListener('click', () => {
+          const defaultDate = `${state.calYear}-${pad2(state.calMonth + 1)}-18`;
+          openWorkModal(defaultDate);
+        });
+
+        document.getElementById('btnPrevMonth').addEventListener('click', () => {
+          state.calMonth -= 1;
+          if (state.calMonth < 0) {
+            state.calMonth = 11;
+            state.calYear -= 1;
+          }
+          renderCalendar();
+        });
+        document.getElementById('btnNextMonth').addEventListener('click', () => {
+          state.calMonth += 1;
+          if (state.calMonth > 11) {
+            state.calMonth = 0;
+            state.calYear += 1;
+          }
+          renderCalendar();
+        });
+        document.getElementById('btnGoToday').addEventListener('click', () => {
+          const now = new Date();
+          state.calYear = now.getFullYear();
+          state.calMonth = now.getMonth();
+          renderCalendar();
+        });
+
+        document.querySelectorAll('[data-center-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.centerTab = btn.dataset.centerTab;
+            document.querySelectorAll('[data-center-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+            renderCenterStats();
+          });
+        });
+
+        document.getElementById('btnPrevYear').addEventListener('click', () => {
+          state.annualYear -= 1;
+          renderAnnualOverview();
+        });
+        document.getElementById('btnNextYear').addEventListener('click', () => {
+          state.annualYear += 1;
+          renderAnnualOverview();
+        });
+
+        document.getElementById('btnSetPrevYear').addEventListener('click', () => {
+          state.settingsYear -= 1;
+          renderSettingsView();
+        });
+        document.getElementById('btnSetNextYear').addEventListener('click', () => {
+          state.settingsYear += 1;
+          renderSettingsView();
+        });
+
+        document.getElementById('btnSaveWages').addEventListener('click', () => {
+          const sy = state.settingsYear;
+          state.wagesYearly[sy] = {
+            cfsFc: Math.max(0, Number(document.getElementById('wageCfsFc').value) || 0),
+            cfsHub: Math.max(0, Number(document.getElementById('wageCfsHub').value) || 0),
+            cls: Math.max(0, Number(document.getElementById('wageCls').value) || 0)
+          };
+          saveWages();
+          showToast(`${sy}년 기준시급이 저장되었습니다.`, 'success');
+        });
+
+        document.getElementById('btnSaveLeaveDay').addEventListener('click', () => {
+          const raw = document.getElementById('inputAnnualLeaveDay').value;
+          const dayVal = raw ? Math.min(31, Math.max(1, Number(raw))) : 0;
+          state.settings.annualLeaveDay = dayVal;
+          saveSettings();
+          renderCalendar();
+          showToast(dayVal ? `매월 ${dayVal}일이 만근연차수당 기준일로 저장되었습니다.` : '만근연차수당 기준일이 해제되었습니다.', 'success');
+        });
+
+        document.querySelectorAll('[data-display-mode]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.settings.centerDisplayMode = btn.dataset.displayMode;
+            saveSettings();
+            renderSettingsView();
+            renderCalendar();
+            showToast('캘린더 센터 표시 방식이 변경되었습니다.', 'success');
+          });
+        });
+
+        document.getElementById('btnCloseWorkModal').addEventListener('click', closeWorkModal);
+        document.getElementById('btnCancelWork').addEventListener('click', closeWorkModal);
+
+        document.getElementById('workDate').addEventListener('change', (e) => {
+          if (e.target.value) loadDateIntoWorkForm(e.target.value);
+        });
+        document.getElementById('btnWorkDatePrev').addEventListener('click', () => {
+          const cur = parseDateStr(document.getElementById('workDate').value);
+          cur.setDate(cur.getDate() - 1);
+          const nextStr = toDateStr(cur);
+          document.getElementById('workDate').value = nextStr;
+          loadDateIntoWorkForm(nextStr);
+        });
+        document.getElementById('btnWorkDateNext').addEventListener('click', () => {
+          const cur = parseDateStr(document.getElementById('workDate').value);
+          cur.setDate(cur.getDate() + 1);
+          const nextStr = toDateStr(cur);
+          document.getElementById('workDate').value = nextStr;
+          loadDateIntoWorkForm(nextStr);
+        });
+
+        ['workCenterType', 'workShift', 'workProcess'].forEach((id) => {
+          document.getElementById(id).addEventListener('change', () => {
+            if (id === 'workCenterType') {
+              document.getElementById('workCenterSearch').value = '';
+              document.getElementById('workCenterSearch').dataset.selectedCode = '';
+              document.getElementById('workCenterSearch').dataset.selectedName = '';
+            }
+            applyDefaultTimesForSelection();
+            calculateWorkDraft();
+          });
+        });
+
+        const searchInput = document.getElementById('workCenterSearch');
+        searchInput.addEventListener('focus', () => renderCenterDropdown(searchInput.value));
+        searchInput.addEventListener('input', () => {
+          delete searchInput.dataset.selectedCode;
+          delete searchInput.dataset.selectedName;
+          renderCenterDropdown(searchInput.value);
+        });
+        document.addEventListener('click', (e) => {
+          if (!e.target.closest('#workCenterSearch') && !e.target.closest('#centerSearchDropdown')) {
+            document.getElementById('centerSearchDropdown').classList.remove('open');
+          }
+        });
+
+        document.getElementById('workStartTime').addEventListener('click', () => {
+          const startEl = document.getElementById('workStartTime');
+          if (!startEl.readOnly) return;
+          openConfirm('조출 근무 확인', '조출 근무인가요?', (yes) => {
+            if (yes) {
+              state.isEarlyStart = true;
+              startEl.readOnly = false;
+              startEl.focus();
+              calculateWorkDraft();
+            }
+          });
+        });
+        document.getElementById('workStartTime').addEventListener('change', () => {
+          state.grossPayManuallyEdited = false;
+          state.netPayManuallyEdited = false;
+          calculateWorkDraft();
+        });
+
+        document.getElementById('workEndTime').addEventListener('click', () => {
+          const endEl = document.getElementById('workEndTime');
+          if (!endEl.readOnly) return;
+          openConfirm('연장 근무 확인', '연장 근무인가요?', (yes) => {
+            if (yes) {
+              state.isOvertime = true;
+              endEl.readOnly = false;
+              endEl.focus();
+              calculateWorkDraft();
+            }
+          });
+        });
+        document.getElementById('workEndTime').addEventListener('change', () => {
+          state.grossPayManuallyEdited = false;
+          state.netPayManuallyEdited = false;
+          calculateWorkDraft();
+        });
+
+        ['workIsHoliday', 'workIncentive', 'workTransport'].forEach((id) => {
+          document.getElementById(id).addEventListener('change', () => {
+            state.grossPayManuallyEdited = false;
+            state.netPayManuallyEdited = false;
+            calculateWorkDraft();
+          });
+          document.getElementById(id).addEventListener('input', () => {
+            state.grossPayManuallyEdited = false;
+            state.netPayManuallyEdited = false;
+            calculateWorkDraft();
+          });
+        });
+
+        document.getElementById('workGrossPay').addEventListener('input', () => {
+          state.grossPayManuallyEdited = true;
+          state.netPayManuallyEdited = false;
+          calculateWorkDraft();
+        });
+
+        document.getElementById('workNetPay').addEventListener('input', () => {
+          state.netPayManuallyEdited = true;
+        });
+
+        document.getElementById('btnSaveWork').addEventListener('click', () => {
+          const dateStr = document.getElementById('workDate').value;
+          if (!dateStr) {
+            showToast('근무일을 선택하세요.', 'error');
+            return;
+          }
+          const centerType = document.getElementById('workCenterType').value;
+          const corp = centerType.startsWith('CLS') ? 'CLS' : 'CFS';
+          const rawSearch = searchInput.value.trim();
+          const selectedCode = searchInput.dataset.selectedCode || rawSearch.toUpperCase();
+          const selectedName = searchInput.dataset.selectedName || rawSearch.replace(/\s*\([^)]*\)\s*$/, '');
+
+          if (!selectedCode && !selectedName) {
+            showToast('근무센터를 입력하거나 선택하세요.', 'error');
+            return;
+          }
+
+          const exists = state.centers.some(
+            (c) => (c.code && c.code.toUpperCase() === selectedCode.toUpperCase())
+              || (c.name && c.name === selectedName)
+          );
+          if (!exists) {
+            state.centers.push({
+              corp,
+              region: '기타',
+              name: selectedName || selectedCode,
+              code: selectedCode || selectedName,
+              temp: centerType.includes('신선') ? '신선' : '상온'
+            });
+            saveCenters();
+          }
+
+          const calc = calculateWorkDraft();
+          const record = {
+            date: dateStr,
+            corp,
+            centerType,
+            centerCode: selectedCode || selectedName,
+            centerName: selectedName || selectedCode,
+            shift: document.getElementById('workShift').value,
+            process: document.getElementById('workProcess').value,
+            detail: document.getElementById('workDetail').value.trim(),
+            baseStartTime: state.baseStartTime,
+            baseEndTime: state.baseEndTime,
+            startTime: document.getElementById('workStartTime').value,
+            endTime: document.getElementById('workEndTime').value,
+            isEarlyStart: state.isEarlyStart,
+            isOvertime: state.isOvertime,
+            isHoliday: document.getElementById('workIsHoliday').checked,
+            baseHours: calc.baseHours,
+            actualHours: calc.actualHours,
+            incentive: Math.max(0, Number(document.getElementById('workIncentive').value) || 0),
+            transport: Math.max(0, Number(document.getElementById('workTransport').value) || 0),
+            basePay: calc.basePay,
+            extraPay: calc.extraPay,
+            weeklyHolidayAllowance: calc.weeklyHolidayAllowance,
+            grossPay: calc.grossPay,
+            netPay: calc.netPay,
+            grossPayManual: state.grossPayManuallyEdited,
+            netPayManual: state.netPayManuallyEdited,
+            wageStatus: calc.wageStatus,
+            memo: document.getElementById('workMemo').value.trim()
+          };
+
+          upsertRecord(record);
+          recalculateMonthNetAndWeekly(getYYMM(dateStr));
+          closeWorkModal();
+          renderCalendar();
+          if (state.view === 'centers') renderCenterStats();
+          if (state.view === 'annual') renderAnnualOverview();
+          showToast(`${dateStr} 근무가 저장되었습니다.`, 'success');
+        });
+
+        document.getElementById('btnDeleteRecord').addEventListener('click', () => {
+          const dateStr = document.getElementById('workDate').value;
+          if (!dateStr) return;
+          openConfirm('기록 삭제', `${dateStr} 근무 기록을 삭제하시겠습니까?`, (yes) => {
+            if (yes) {
+              deleteRecordByDate(dateStr);
+              recalculateMonthNetAndWeekly(getYYMM(dateStr));
+              closeWorkModal();
+              renderCalendar();
+              showToast('근무 기록이 삭제되었습니다.', 'success');
+            }
+          });
+        });
+
+        document.getElementById('btnOpenCenterModal').addEventListener('click', () => {
+          const typeVal = document.getElementById('workCenterType').value;
+          document.getElementById('ceCorp').value = typeVal.startsWith('CLS') ? 'CLS' : 'CFS';
+          document.getElementById('ceRegion').value = '경기';
+          document.getElementById('ceName').value = searchInput.dataset.selectedName || '';
+          document.getElementById('ceCode').value = searchInput.dataset.selectedCode || '';
+          document.getElementById('ceTemp').value = typeVal.includes('신선') ? '신선' : '상온';
+          document.getElementById('centerModalBackdrop').classList.add('open');
+        });
+        document.getElementById('btnCloseCenterModal').addEventListener('click', () => {
+          document.getElementById('centerModalBackdrop').classList.remove('open');
+        });
+        document.getElementById('btnCancelCenterModal').addEventListener('click', () => {
+          document.getElementById('centerModalBackdrop').classList.remove('open');
+        });
+        document.getElementById('btnSaveCenter').addEventListener('click', () => {
+          const corp = document.getElementById('ceCorp').value;
+          const region = document.getElementById('ceRegion').value.trim() || '기타';
+          const name = document.getElementById('ceName').value.trim();
+          const code = document.getElementById('ceCode').value.trim().toUpperCase();
+          const temp = document.getElementById('ceTemp').value;
+          if (!name && !code) {
+            showToast('센터명 또는 센터코드를 입력하세요.', 'error');
+            return;
+          }
+          const finalCode = code || name;
+          const finalName = name || code;
+          const idx = state.centers.findIndex((c) => c.code === finalCode);
+          const item = { corp, region, name: finalName, code: finalCode, temp };
+          if (idx >= 0) state.centers[idx] = item;
+          else state.centers.push(item);
+          saveCenters();
+
+          const mode = state.settings.centerDisplayMode || 'ko';
+          searchInput.value = mode === 'en' ? finalCode : `${finalName} (${finalCode})`;
+          searchInput.dataset.selectedCode = finalCode;
+          searchInput.dataset.selectedName = finalName;
+          document.getElementById('centerModalBackdrop').classList.remove('open');
+          showToast('센터 정보가 저장되었습니다.', 'success');
+        });
+
+        document.getElementById('btnConfirmNo').addEventListener('click', () => closeConfirm(false));
+        document.getElementById('btnConfirmYes').addEventListener('click', () => closeConfirm(true));
+
+        document.getElementById('btnBackupDownload').addEventListener('click', () => {
+          const payload = {
+            exportedAt: new Date().toISOString(),
+            centers: state.centers,
+            settings: state.settings,
+            wagesYearly: state.wagesYearly,
+            recordsByMonth: {}
+          };
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(RECORD_PREFIX)) {
+              try {
+                payload.recordsByMonth[k.replace(RECORD_PREFIX, '')] = JSON.parse(localStorage.getItem(k));
+              } catch (err) {
+                // 무시
+              }
+            }
+          }
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `couwork_backup_${toDateStr(new Date())}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast('백업 파일이 저장되었습니다.', 'success');
+        });
+
+        document.getElementById('btnBackupUploadTrigger').addEventListener('click', () => {
+          document.getElementById('inputBackupFile').click();
+        });
+        document.getElementById('inputBackupFile').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const data = JSON.parse(String(reader.result || ''));
+              if (!data || typeof data !== 'object') throw new Error('잘못된 백업 형식');
+              if (Array.isArray(data.centers)) {
+                state.centers = data.centers;
+                saveCenters();
+              }
+              if (data.settings && typeof data.settings === 'object') {
+                state.settings = { ...state.settings, ...data.settings };
+                saveSettings();
+              }
+              if (data.wagesYearly && typeof data.wagesYearly === 'object') {
+                state.wagesYearly = data.wagesYearly;
+                saveWages();
+              }
+              if (data.recordsByMonth && typeof data.recordsByMonth === 'object') {
+                Object.entries(data.recordsByMonth).forEach(([yymm, arr]) => {
+                  if (Array.isArray(arr)) saveRecordsByYYMM(yymm, arr);
+                });
+              }
+              renderGoogleBadge();
+              renderCalendar();
+              renderSettingsView();
+              showToast('백업 데이터를 불러왔습니다.', 'success');
+            } catch (err) {
+              showToast('백업 파일 오류: ' + err.message, 'error');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        document.getElementById('btnExportSheet').addEventListener('click', async () => {
+          const clientIdInput = document.getElementById('inputGoogleClientId');
+          if (clientIdInput) {
+            state.settings.googleClientId = clientIdInput.value.trim();
+          }
+          const url = document.getElementById('inputSheetUrl').value.trim();
+          state.settings.sheetUrl = url;
+          saveSettings();
+          const res = await GasBridge.exportToSheet(url);
+          if (res.ok) {
+            renderSettingsView();
+            showToast(`시트 내보내기 완료 (v${res.meta.dataVersion})`, 'success');
+          } else if (res.code === 'CONFLICT') {
+            renderSettingsView();
+            openConflictModal(res.meta.dataVersion, res.serverVersion || 2, res.error);
+          } else {
+            renderSettingsView();
+            showToast(res.error || '시트 내보내기에 실패했습니다.', 'error');
+          }
+        });
+
+        document.getElementById('btnImportSheet').addEventListener('click', async () => {
+          const url = document.getElementById('inputSheetUrl').value.trim();
+          state.settings.sheetUrl = url;
+          saveSettings();
+          const res = await GasBridge.importFromSheet(url);
+          if (res.ok) {
+            loadAllStorage();
+            renderGoogleBadge();
+            renderCalendar();
+            renderSettingsView();
+            showToast(`시트 불러오기 완료 (v${res.meta.dataVersion})`, 'success');
+          } else {
+            renderSettingsView();
+            showToast(res.error || '시트 불러오기에 실패했습니다.', 'error');
+          }
+        });
+
+        document.getElementById('btnTestConflict').addEventListener('click', async () => {
+          const url = document.getElementById('inputSheetUrl').value.trim() || 'https://script.google.com/macros/s/demo/exec';
+          document.getElementById('inputSheetUrl').value = url;
+          state.settings.sheetUrl = url;
+          saveSettings();
+          const res = await GasBridge.exportToSheet(url, { simulateConflict: true });
+          renderSettingsView();
+          if (res.code === 'CONFLICT') {
+            openConflictModal(res.meta.dataVersion, res.serverVersion || 2, res.error);
+          } else {
+            showToast(res.error || '충돌 테스트가 완료되었습니다.', 'error');
+          }
+        });
+
+        document.getElementById('btnCloseConflictModal').addEventListener('click', closeConflictModal);
+        document.getElementById('btnConflictCancel').addEventListener('click', closeConflictModal);
+        document.getElementById('btnConflictPull').addEventListener('click', async () => {
+          closeConflictModal();
+          const url = document.getElementById('inputSheetUrl').value.trim();
+          const res = await GasBridge.importFromSheet(url);
+          if (res.ok) {
+            loadAllStorage();
+            renderGoogleBadge();
+            renderCalendar();
+            renderSettingsView();
+            showToast('최신 시트 데이터를 불러왔습니다.', 'success');
+          } else {
+            renderSettingsView();
+            showToast(res.error || '불러오기 실패', 'error');
+          }
+        });
+        document.getElementById('btnConflictForce').addEventListener('click', async () => {
+          closeConflictModal();
+          const url = document.getElementById('inputSheetUrl').value.trim();
+          const res = await GasBridge.exportToSheet(url, { forceOverwrite: true });
+          if (res.ok) {
+            renderSettingsView();
+            showToast(`로컬 데이터로 강제 덮어쓰기 완료 (v${res.meta.dataVersion})`, 'success');
+          } else {
+            renderSettingsView();
+            showToast(res.error || '덮어쓰기 실패', 'error');
+          }
+        });
+
+        // Google Account Modal
+        const closeGoogle = () => document.getElementById('googleModalBackdrop').classList.remove('open');
+        document.getElementById('btnCloseGoogleModal').addEventListener('click', closeGoogle);
+        document.getElementById('btnGoogleLogin').addEventListener('click', () => {
+          const body = document.getElementById('googleModalBody');
+          const syncMeta = GasBridge.getSyncMeta();
+          const isGas = GasBridge.isGasWebApp();
+          const activeUser = state.settings.googleUser || (syncMeta.email ? {
+            name: syncMeta.email.split('@')[0] || 'GAS 사용자',
+            email: syncMeta.email
+          } : null);
+
+          if (isGas || activeUser) {
+            const displayEmail = (activeUser && activeUser.email) || syncMeta.email || 'GAS 계정 확인 중';
+            const displayName = (activeUser && activeUser.name) || (displayEmail.split('@')[0] || 'GAS 사용자');
+            body.innerHTML = `
+              <div style="text-align:left; padding:4px 0; display:grid; gap:8px;">
+                <div><strong>연결 상태:</strong> ${isGas ? 'GAS 웹 앱 세션 연결됨' : '로컬 계정 연결됨'}</div>
+                <div><strong>사용자:</strong> ${escapeHtml(displayName)}</div>
+                <div><strong>계정 이메일:</strong> ${escapeHtml(displayEmail)}</div>
+                <div><strong>스프레드시트 ID:</strong> <code>${escapeHtml(syncMeta.sheetId || '-')}</code></div>
+                <div><strong>스프레드시트:</strong> ${syncMeta.sheetUrl ? `<a href="${escapeHtml(syncMeta.sheetUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary); text-decoration:underline;">개인 시트 열기</a>` : '미생성'}</div>
+                <div><strong>데이터 버전:</strong> v${escapeHtml(syncMeta.dataVersion || 1)}</div>
+                <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-primary" id="btnRefreshGasSession" style="flex:1;">계정·시트 동기화</button>
+                  <button type="button" class="btn btn-outline" id="btnGoogleLogout">연결 해제</button>
+                </div>
+              </div>
+            `;
+            document.getElementById('btnRefreshGasSession').addEventListener('click', async () => {
+              const sheetInput = document.getElementById('inputSheetUrl');
+              const targetUrl = (sheetInput && sheetInput.value.trim()) || syncMeta.sheetUrl || '';
+              const res = await GasBridge.syncSessionInfo(targetUrl);
+              if (res.ok) {
+                if (res.meta.email) {
+                  state.settings.googleUser = {
+                    name: res.meta.email.split('@')[0] || 'GAS 사용자',
+                    email: res.meta.email
+                  };
+                }
+                if (res.meta.sheetUrl) {
+                  state.settings.sheetUrl = res.meta.sheetUrl;
+                  if (sheetInput) sheetInput.value = res.meta.sheetUrl;
+                }
+                saveSettings();
+                renderGoogleBadge();
+                if (state.view === 'settings') renderSettingsView();
+                closeGoogle();
+                showToast('GAS 계정 및 개인 스프레드시트 정보를 동기화했습니다.', 'success');
+              } else {
+                if (state.view === 'settings') renderSettingsView();
+                showToast(res.error || 'GAS 동기화에 실패했습니다.', 'error');
+              }
+            });
+            document.getElementById('btnGoogleLogout').addEventListener('click', () => {
+              state.settings.googleUser = null;
+              saveSettings();
+              renderGoogleBadge();
+              closeGoogle();
+              showToast('계정 표시가 해제되었습니다.', 'success');
+            });
+          } else {
+            const configuredClientId = GoogleAuthBridge.getClientId();
+            body.innerHTML = `
+              <div class="form-group">
+                <label class="form-label" for="gClientIdModal">Google OAuth 클라이언트 ID (GIS)</label>
+                <input type="text" id="gClientIdModal" class="form-control" value="${escapeHtml(configuredClientId)}" placeholder="1234567890-xxxx.apps.googleusercontent.com" />
+                <span class="card-sub">클라이언트 ID가 있으면 Google Identity Services 로그인을 실행하고, 비어 있으면 수동 계정 연결을 저장합니다.</span>
+              </div>
+              <button type="button" class="btn btn-primary" style="width:100%; margin-bottom:12px;" id="btnGisSignIn">Google 계정으로 로그인 (GIS)</button>
+              <div class="form-group">
+                <label class="form-label" for="gName">이름</label>
+                <input type="text" id="gName" class="form-control" placeholder="홍길동" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="gEmail">Google 이메일</label>
+                <input type="email" id="gEmail" class="form-control" placeholder="user@gmail.com" />
+              </div>
+              <button type="button" class="btn btn-outline" style="width:100%; margin-top:8px;" id="btnGoogleSubmit">계정 정보 직접 저장</button>
+            `;
+            const gisBtn = document.getElementById('btnGisSignIn');
+            if (gisBtn) {
+              gisBtn.addEventListener('click', async () => {
+                const inputEl = document.getElementById('gClientIdModal');
+                const cid = inputEl ? inputEl.value.trim() : '';
+                if (!cid) {
+                  showToast('먼저 Google OAuth 클라이언트 ID를 입력하세요.', 'error');
+                  return;
+                }
+                state.settings.googleClientId = cid;
+                saveSettings();
+                try {
+                  const res = await GoogleAuthBridge.signInWithGoogle(cid);
+                  if (res.ok && res.user && res.user.email) {
+                    state.settings.googleUser = {
+                      name: res.user.name,
+                      email: res.user.email
+                    };
+                    saveSettings();
+                    renderGoogleBadge();
+                    if (state.view === 'settings') renderSettingsView();
+                    closeGoogle();
+                    showToast(`${res.user.email} 계정으로 로그인되었습니다.`, 'success');
+                  }
+                } catch (err) {
+                  showToast(err && err.message ? err.message : 'Google 로그인에 실패했습니다.', 'error');
+                }
+              });
+            }
+            document.getElementById('btnGoogleSubmit').addEventListener('click', () => {
+              const inputEl = document.getElementById('gClientIdModal');
+              if (inputEl) {
+                state.settings.googleClientId = inputEl.value.trim();
+              }
+              const name = document.getElementById('gName').value.trim() || '쿠워크 사용자';
+              const email = document.getElementById('gEmail').value.trim() || 'couwork@gmail.com';
+              state.settings.googleUser = { name, email };
+              saveSettings();
+              renderGoogleBadge();
+              if (state.view === 'settings') renderSettingsView();
+              closeGoogle();
+              showToast('구글 계정이 연결되었습니다.', 'success');
+            });
+          }
+          document.getElementById('googleModalBackdrop').classList.add('open');
+        });
+      }
+
+      /* ==========================================================
+         9. INIT
+         ========================================================== */
+      function init() {
+        loadAllStorage();
+        renderGoogleBadge();
+        bindEvents();
+        renderCalendar();
+        if (GasBridge.isGasWebApp() && typeof google !== 'undefined' && google.script && typeof google.script.run === 'function') {
+          GasBridge.syncSessionInfo(state.settings.sheetUrl).then((res) => {
+            if (res.ok) {
+              if (res.meta.email) {
+                state.settings.googleUser = {
+                  name: res.meta.email.split('@')[0] || 'GAS 사용자',
+                  email: res.meta.email
+                };
+              }
+              if (res.meta.sheetUrl) {
+                state.settings.sheetUrl = res.meta.sheetUrl;
+              }
+              saveSettings();
+              renderGoogleBadge();
+              if (state.view === 'settings') renderSettingsView();
+            }
+          });
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
+couwork_ver.1.18.html
+couwork_ver.1.18.html 항목을 표시하는 중입니다.
