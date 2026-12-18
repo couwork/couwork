@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+\<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.74 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.75 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -845,7 +845,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.74</span>
+        <span class="brand-ver" id="appVersionBadge">v1.75</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1764,7 +1764,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.74';
+      const APP_VERSION = '1.75';
 
       function escapeHtml(str) {
         if (str === null || str === undefined) return '';
@@ -2691,7 +2691,7 @@ function apiPushAll(payload) {
         else document.getElementById('workNetPay').value = netPay;
 
         const warnBox = document.getElementById('wageWarnBox');
-        if (ruleResult.message) {
+        if (ruleResult.message && !state.grossPayManuallyEdited) {
           warnBox.textContent = ruleResult.message;
           warnBox.classList.add('show');
         } else {
@@ -2741,7 +2741,7 @@ function apiPushAll(payload) {
           weeklyHolidayAllowance: weekInfo.allowance,
           grossPay,
           netPay,
-          wageStatus: ruleResult.status
+          wageStatus: state.grossPayManuallyEdited ? 'MANUAL_CONFIRMED' : ruleResult.status
         };
       }
 
@@ -3034,7 +3034,8 @@ function apiPushAll(payload) {
               dayShifts.forEach((sh, shIdx) => {
                 const entry = document.createElement('div');
                 const isCls = (sh.corp || rec.corp || '').startsWith('CLS');
-                const isWarn = sh.wageStatus && sh.wageStatus !== 'OK' && sh.wageStatus !== 'HOURLY_FALLBACK';
+                const isManualConfirmed = Boolean(sh.grossPayManual) || (sh.wageStatus === 'MANUAL_CONFIRMED');
+                const isWarn = !isManualConfirmed && sh.wageStatus && sh.wageStatus !== 'OK' && sh.wageStatus !== 'HOURLY_FALLBACK';
                 entry.className = 'cal-entry clickable-shift' + (isCls ? ' cls' : '') + (isWarn ? ' warn' : '');
                 const l1 = document.createElement('div'); l1.className = 'cal-line-1';
                 l1.textContent = formatCenterMainLabel(sh);
@@ -4460,7 +4461,7 @@ function apiPushAll(payload) {
             grossPay: Math.max(0, Number(document.getElementById('workGrossPay').value) || 0),
             netPay: Math.max(0, Number(document.getElementById('workNetPay').value) || 0),
             grossPayManual: state.grossPayManuallyEdited, netPayManual: state.netPayManuallyEdited,
-            wageStatus: calc.wageStatus, memo: document.getElementById('workMemo').value.trim(),
+            wageStatus: state.grossPayManuallyEdited ? 'MANUAL_CONFIRMED' : calc.wageStatus, memo: document.getElementById('workMemo').value.trim(),
             extraShifts: (existingRec && Array.isArray(existingRec.extraShifts)) ? existingRec.extraShifts : []
           };
           upsertRecord(record);
