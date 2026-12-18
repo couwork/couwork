@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.52 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.53 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -838,7 +838,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.52</span>
+        <span class="brand-ver" id="appVersionBadge">v1.53</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -917,7 +917,7 @@
         <ul>
           <li>사원님들 개인 데이터는 개인 구글 계정및 로컬(사용PC, Mobile 기기)에 저장되며, 본인이외에는 열람할 수 없습니다.</li>
           <li>couwork는 개발목업이며, 데이터 보존을 책임지지않습니다.</li>
-          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-18 21:22 KST</span></li>
+          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-18 21:25 KST</span></li>
         </ul>
       </footer>
     </section>
@@ -1060,7 +1060,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v1.52')
+      .setTitle('CouWork v1.53')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1656,7 +1656,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.52';
+      const APP_VERSION = '1.53';
 
       function escapeHtml(str) {
         if (str === null || str === undefined) return '';
@@ -2280,10 +2280,12 @@ function apiPushAll(payload) {
         state.centers = state.centers.map((c) => {
           const code = String((c && c.code) || '').toUpperCase();
           const corp = CLS_CODES.has(code) ? 'CLS' : (c.corp || 'CFS');
+          const rawTemp = String((c && c.temp) || '').trim();
           const nextTemp = code === 'GOY3' ? '상온반품'
             : (code === 'PYT4' || code === 'PYT5' || code === 'INC30') ? '상온'
             : (code === 'DOH2' || code === 'SPA3') ? 'CLS신선'
             : (code === 'SSU1' || code === 'DCH1') ? 'CLS신선나우'
+            : (corp === 'CLS' && (!rawTemp || rawTemp === '상온' || rawTemp === 'CLS_FC')) ? 'CLS상온'
             : inferCenterType({ ...c, corp });
           return { ...c, corp, temp: nextTemp };
         });
@@ -3872,7 +3874,13 @@ function apiPushAll(payload) {
             found = state.centers.find((c) => c.code && c.code.toLowerCase() === inside);
             if (found) return found;
           }
-          return state.centers.find((c) => c.code && c.code.toLowerCase() === q.replace(/\s+/g, '')) || null;
+          found = state.centers.find((c) => c.code && c.code.toLowerCase() === q.replace(/\s+/g, ''));
+          if (found) return found;
+          const prefixMatches = state.centers.filter((c) =>
+            (c.name && c.name.toLowerCase().startsWith(q)) || (c.code && c.code.toLowerCase().startsWith(q))
+          );
+          if (prefixMatches.length === 1) return prefixMatches[0];
+          return null;
         }
 
         searchInput.addEventListener('focus', () => renderCenterDropdown(searchInput.value));
