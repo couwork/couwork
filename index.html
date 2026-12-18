@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.76 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.77 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -845,7 +845,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.76</span>
+        <span class="brand-ver" id="appVersionBadge">v1.77</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1763,7 +1763,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.76';
+      const APP_VERSION = '1.77';
 
       function escapeHtml(str) {
         if (str === null || str === undefined) return '';
@@ -4388,7 +4388,7 @@ function apiPushAll(payload) {
         document.getElementById('workStartTime').addEventListener('click', () => {
           const el = document.getElementById('workStartTime');
           if (!el.readOnly) return;
-          openConfirm('조출 확인', '조출이십니까?', (yes) => {
+          openConfirm('조출 / 지각 확인', '조출혹은 지각이세요?', (yes) => {
             if (yes) { el.readOnly = false; state.isEarlyStart = true; state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false; el.focus(); calculateWorkDraft(); }
           });
         });
@@ -4396,7 +4396,7 @@ function apiPushAll(payload) {
         document.getElementById('workEndTime').addEventListener('click', () => {
           const el = document.getElementById('workEndTime');
           if (!el.readOnly) return;
-          openConfirm('연장 확인', '연장이십니까?', (yes) => {
+          openConfirm('연장 / 조퇴 확인', '연장혹은 조퇴세요?', (yes) => {
             if (yes) { el.readOnly = false; state.isOvertime = true; state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false; el.focus(); calculateWorkDraft(); }
           });
         });
