@@ -712,7 +712,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.25</span>
+        <span class="brand-ver" id="appVersionBadge">v1.27</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1188,7 +1188,7 @@
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.25';
+      const APP_VERSION = '1.27';
 
       /* ==========================================================
          1. SECURITY & UTILITY HELPERS
@@ -2977,6 +2977,55 @@
           startOpts = ['15:00', '17:00', '17:30'];
         } else if (centerType === 'CFS_상온' && shift === '오후조') {
           startOpts = ['18:00', '19:00'];
+        } else if (centerType.startsWith('CLS')) {
+          const clsPairMap = {
+            '오후조': [
+              { start: '18:00', end: '01:30', label: '18:00→01:30' },
+              { start: '18:00', end: '01:00', label: '18:00→01:00' },
+              { start: '19:00', end: '01:00', label: '19:00→01:00' }
+            ],
+            '심야조': [
+              { start: '01:00', end: '09:00', label: '01:00→09:00 (확인필요)' },
+              { start: '01:00', end: '08:00', label: '01:00→08:00' }
+            ],
+            '주간조': [
+              { start: '09:00', end: '19:00', label: '09:00→19:00' },
+              { start: '08:00', end: '18:00', label: '08:00→18:00' },
+              { start: '09:00', end: '18:00', label: '09:00→18:00' }
+            ],
+            '주간숏': [
+              { start: '09:00', end: '13:30', label: '09:00→13:30' },
+              { start: '08:00', end: '13:30', label: '08:00→13:30' },
+              { start: '12:00', end: '18:00', label: '12:00→18:00' }
+            ]
+          };
+          const clsPairs = clsPairMap[shift] || [];
+          if (clsPairs.length) {
+            clsPairs.forEach((p) => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'quick-chip' + (curStart === p.start && curEnd === p.end ? ' active' : '');
+              btn.textContent = p.label;
+              btn.addEventListener('click', () => {
+                document.getElementById('workStartTime').value = p.start;
+                document.getElementById('workEndTime').value = p.end;
+                state.baseStartTime = p.start;
+                state.baseEndTime = p.end;
+                state.isEarlyStart = false;
+                state.isLateStart = false;
+                state.isOvertime = false;
+                state.isEarlyLeave = false;
+                document.getElementById('workStartTime').readOnly = true;
+                document.getElementById('workEndTime').readOnly = true;
+                state.grossPayManuallyEdited = false;
+                state.netPayManuallyEdited = false;
+                renderQuickTimeButtons();
+                calculateWorkDraft();
+              });
+              startRow.appendChild(btn);
+            });
+            return;
+          }
         } else if (centerType === 'CFS_신선' && shift === '주간숏') {
           endOpts = ['12:30', '11:30'];
         } else if (centerType === 'CFS_신선' && shift === '심야숏') {
