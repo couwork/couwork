@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.35 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.36 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -749,7 +749,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.35</span>
+        <span class="brand-ver" id="appVersionBadge">v1.36</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1163,6 +1163,7 @@ function apiPushAll(payload) {
             <select id="workProcess" class="form-control">
               <option value="IB">IB 입고</option>
               <option value="OB">OB 출고</option>
+              <option value="AR">AR 반품</option>
               <option value="HUB">HUB 허브</option>
               <option value="ICQA">ICQA 재고관리</option>
               <option value="QC">QC 검품</option>
@@ -1378,7 +1379,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.35';
+      const APP_VERSION = '1.36';
 
       /* ==========================================================
          1. SECURITY & UTILITY HELPERS
@@ -2257,10 +2258,34 @@ function apiPushAll(payload) {
         return proc === 'HUB' ? 'HUB' : 'GENERAL';
       }
 
+      function isArcCenterSelected() {
+        const typeVal = document.getElementById('workCenterType')?.value || '';
+        const searchEl = document.getElementById('workCenterSearch');
+        const code = String(searchEl?.dataset?.selectedCode || searchEl?.value || '').toUpperCase();
+        const centerObj = state.centers.find((c) =>
+          (c.code && c.code.toUpperCase() === code) || (c.name && code.includes(c.name.toUpperCase()))
+        );
+        const temp = String(centerObj?.temp || '');
+        return typeVal === '상온반품' || temp === '상온반품' || code.includes('GOY3') || code.includes('YEO1') || code.includes('INC49') || code.includes('GYS2') || code.includes('SIH3');
+      }
+
+      function applyArcProcessIfNeeded(centerObj) {
+        const typeVal = document.getElementById('workCenterType')?.value || '';
+        const temp = String(centerObj?.temp || '');
+        const code = String(centerObj?.code || '').toUpperCase();
+        if (typeVal === '상온반품' || temp === '상온반품' || code === 'GOY3' || code === 'YEO1' || code === 'INC49' || code === 'GYS2' || code === 'SIH3') {
+          const procEl = document.getElementById('workProcess');
+          if (procEl && procEl.value !== 'AR') {
+            procEl.value = 'AR';
+          }
+        }
+      }
+
       function lookupWageRule(centerType, shift, proc, startTime, endTime, isHoliday) {
         const procGroup = getProcGroup(proc);
+        const effectiveCenterType = (centerType === '상온반품' || (centerType === '상온' && proc === 'AR')) ? 'CFS_상온' : centerType;
         const candidates = WAGE_RULES.filter((r) => {
-          if (r.centerType !== centerType) return false;
+          if (r.centerType !== effectiveCenterType) return false;
           if (r.shift !== shift) return false;
           if (r.start !== startTime || r.end !== endTime) return false;
           if (r.procGroup !== 'ANY' && r.procGroup !== procGroup) return false;
@@ -3160,6 +3185,7 @@ function apiPushAll(payload) {
               const picked = state.centers.find((c) => c.code === btn.dataset.code || c.name === btn.dataset.name);
               if (picked) {
                 document.getElementById('workCenterType').value = inferCenterType(picked);
+                applyArcProcessIfNeeded(picked);
               }
               document.getElementById('workCenterSearch').value = mode === 'en' ? btn.dataset.code : `${btn.dataset.name} (${btn.dataset.code})`;
               document.getElementById('workCenterSearch').dataset.selectedCode = btn.dataset.code;
@@ -3740,6 +3766,9 @@ function apiPushAll(payload) {
               const typeVal = document.getElementById('workCenterType').value;
               const selCode = searchInput.dataset.selectedCode;
               const selCenter = state.centers.find((c) => c.code === selCode);
+              if (typeVal === '상온반품') {
+                document.getElementById('workProcess').value = 'AR';
+              }
               if (typeVal !== 'ALL' && selCenter && inferCenterType(selCenter) !== typeVal) {
                 searchInput.value = '';
                 searchInput.dataset.selectedCode = '';
@@ -3786,6 +3815,7 @@ function apiPushAll(payload) {
             }
             searchInput.dataset.selectedCode = matched.code;
             searchInput.dataset.selectedName = matched.name;
+            applyArcProcessIfNeeded(matched);
             renderRecentCentersQuickButtons(document.getElementById('workDate').value);
           }
           renderCenterDropdown(searchInput.value);
