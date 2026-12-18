@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork - Versin1.16(update by 26.12.18)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -1127,7 +1127,7 @@
     </div>
   </div>
 
-  <!-- MODAL: Google Account Mock Login -->
+  <!-- MODAL: Google Account Login (GIS + Manual Fallback) -->
   <div class="modal-backdrop" id="googleModalBackdrop" role="dialog" aria-modal="true">
     <div class="modal modal-sm">
       <div class="modal-header">
@@ -1248,6 +1248,8 @@
       const KEY_WAGES = 'couwork_wages_yearly';
       const RECORD_PREFIX = 'couwork_records_';
       const KEY_GAS_SYNC_META = 'couwork_gas_sync_meta';
+      // 필요 시 아래 상수에 실제 Google OAuth 클라이언트 ID를 넣어두면 별도 입력 없이 바로 사용할 수 있습니다.
+      const DEFAULT_GOOGLE_CLIENT_ID = '';
 
       /* ==========================================================
          2-0-A. GOOGLE IDENTITY SERVICES (GIS) HELPER
@@ -1262,7 +1264,10 @@
           const fromSettings = (state.settings && state.settings.googleClientId)
             ? String(state.settings.googleClientId).trim()
             : '';
-          return fromGlobal || fromSettings;
+          const fromDefault = typeof DEFAULT_GOOGLE_CLIENT_ID === 'string'
+            ? DEFAULT_GOOGLE_CLIENT_ID.trim()
+            : '';
+          return fromGlobal || fromSettings || fromDefault;
         }
 
         function loadGisScript() {
@@ -1308,31 +1313,62 @@
           return JSON.parse(jsonStr);
         }
 
-        async function signInWithGoogle() {
-          const clientId = getClientId();
+        async function signInWithGoogle(overrideClientId) {
+          const clientId = String(overrideClientId || getClientId() || '').trim();
           if (!clientId) {
             return {
               ok: false,
-              error: 'Google OAuth 클라이언트 ID가 설정되지 않았습니다. 설정 화면이나 window.COUWORK_GOOGLE_CLIENT_ID에 클라이언트 ID를 입력하세요.'
+              error: 'Google OAuth 클라이언트 ID가 설정되지 않았습니다. 설정 화면이나 로그인 창에 클라이언트 ID를 입력하세요.'
             };
           }
 
           await loadGisScript();
 
           return new Promise((resolve, reject) => {
+            let settled = false;
+            const finishReject = (err) => {
+              if (settled) return;
+              settled = true;
+              reject(err);
+            };
+            const finishResolve = (payload) => {
+              if (settled) return;
+              settled = true;
+              resolve(payload);
+            };
+
+            const onUnhandledFedCmRejection = (event) => {
+              const reasonMsg = String((event && event.reason && (event.reason.message || event.reason)) || '');
+              if (
+                reasonMsg.includes('identity-credentials-get') ||
+                reasonMsg.includes('NotAllowedError') ||
+                reasonMsg.toLowerCase().includes('fedcm')
+              ) {
+                if (typeof event.preventDefault === 'function') {
+                  event.preventDefault();
+                }
+                finishReject(new Error(
+                  '현재 미리보기(iframe) 환경에서는 브라우저 권한 정책(identity-credentials-get)으로 인해 Google 로그인 프롬프트가 차단될 수 있습니다. ' +
+                  'https://couwork.github.io/couwork/ 를 새 브라우저 탭에서 직접 열어 테스트해 주세요.'
+                ));
+              }
+            };
+
+            window.addEventListener('unhandledrejection', onUnhandledFedCmRejection);
+
             try {
               window.google.accounts.id.initialize({
                 client_id: clientId,
-                auto_select: false,
-                cancel_on_tap_outside: true,
+                use_fedcm_for_prompt: false,
                 callback: (response) => {
+                  window.removeEventListener('unhandledrejection', onUnhandledFedCmRejection);
                   try {
                     if (!response || !response.credential) {
-                      reject(new Error('구글 로그인 응답에 credential이 없습니다.'));
+                      finishReject(new Error('구글 로그인 응답에 credential이 없습니다.'));
                       return;
                     }
                     const payload = decodeJwtPayload(response.credential);
-                    resolve({
+                    finishResolve({
                       ok: true,
                       user: {
                         name: payload.name || (payload.email ? payload.email.split('@')[0] : 'Google 사용자'),
@@ -1342,18 +1378,26 @@
                       }
                     });
                   } catch (parseErr) {
-                    reject(parseErr);
+                    finishReject(parseErr);
                   }
                 }
               });
-              // 사용자가 로그인 버튼을 명시적으로 눌렀을 때만 프롬프트를 호출합니다.
+
               window.google.accounts.id.prompt((notification) => {
                 if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-                  reject(new Error('구글 로그인 프롬프트가 표시되지 않았습니다. Cloud Console의 승인된 자바스크립트 원본(도메인)과 팝업/서드파티 쿠키 설정을 확인하세요.'));
+                  window.removeEventListener('unhandledrejection', onUnhandledFedCmRejection);
+                  const reason = typeof notification.getNotDisplayedReason === 'function'
+                    ? notification.getNotDisplayedReason()
+                    : '';
+                  finishReject(new Error(
+                    `구글 로그인 창이 표시되지 않았습니다 (${reason || '미표시'}). ` +
+                    `새 브라우저 탭(https://couwork.github.io/couwork/)에서 열거나 Cloud Console의 승인된 자바스크립트 원본(https://couwork.github.io)을 확인하세요.`
+                  ));
                 }
               });
             } catch (err) {
-              reject(err);
+              window.removeEventListener('unhandledrejection', onUnhandledFedCmRejection);
+              finishReject(err);
             }
           });
         }
@@ -1899,22 +1943,16 @@
           state.wagesYearly[2026] = { cfsFc: 10390, cfsHub: 10630, cls: 10320 };
         }
 
-        // 다른 기기나 다른 사용자가 접속할 때 이전 기기의 사용자/시트 정보가 섞이지 않도록
-        // GAS 세션에 email이 있으면 해당 계정 기준으로 동기화합니다.
         GasBridge.hydrateInitialUser();
         const syncMeta = GasBridge.getSyncMeta();
-        if (syncMeta.email) {
-          if (!state.settings.googleUser || state.settings.googleUser.email !== syncMeta.email) {
-            state.settings.googleUser = {
-              name: syncMeta.email.split('@')[0] || 'GAS 사용자',
-              email: syncMeta.email
-            };
-          }
-          if (syncMeta.sheetUrl) {
-            state.settings.sheetUrl = syncMeta.sheetUrl;
-          }
-        } else if (syncMeta.sheetUrl && !state.settings.sheetUrl) {
+        if (syncMeta.sheetUrl && !state.settings.sheetUrl) {
           state.settings.sheetUrl = syncMeta.sheetUrl;
+        }
+        if (syncMeta.email && !state.settings.googleUser) {
+          state.settings.googleUser = {
+            name: syncMeta.email.split('@')[0] || 'GAS 사용자',
+            email: syncMeta.email
+          };
         }
       }
 
@@ -3480,9 +3518,7 @@
                 <input type="text" id="gClientIdModal" class="form-control" value="${escapeHtml(configuredClientId)}" placeholder="1234567890-xxxx.apps.googleusercontent.com" />
                 <span class="card-sub">클라이언트 ID가 있으면 Google Identity Services 로그인을 실행하고, 비어 있으면 수동 계정 연결을 저장합니다.</span>
               </div>
-              ${configuredClientId ? `
-                <button type="button" class="btn btn-primary" style="width:100%; margin-bottom:12px;" id="btnGisSignIn">Google 계정으로 로그인 (GIS)</button>
-              ` : ''}
+              <button type="button" class="btn btn-primary" style="width:100%; margin-bottom:12px;" id="btnGisSignIn">Google 계정으로 로그인 (GIS)</button>
               <div class="form-group">
                 <label class="form-label" for="gName">이름</label>
                 <input type="text" id="gName" class="form-control" placeholder="홍길동" />
@@ -3496,19 +3532,16 @@
             const gisBtn = document.getElementById('btnGisSignIn');
             if (gisBtn) {
               gisBtn.addEventListener('click', async () => {
-                // 이미 연결된 계정이 있으면 GIS를 다시 호출하지 않습니다.
-                if (state.settings.googleUser && state.settings.googleUser.email) {
-                  closeGoogle();
-                  showToast(`${state.settings.googleUser.email} 계정이 이미 연결되어 있습니다.`, 'success');
+                const inputEl = document.getElementById('gClientIdModal');
+                const cid = inputEl ? inputEl.value.trim() : '';
+                if (!cid) {
+                  showToast('먼저 Google OAuth 클라이언트 ID를 입력하세요.', 'error');
                   return;
                 }
-                const inputEl = document.getElementById('gClientIdModal');
-                if (inputEl) {
-                  state.settings.googleClientId = inputEl.value.trim();
-                  saveSettings();
-                }
+                state.settings.googleClientId = cid;
+                saveSettings();
                 try {
-                  const res = await GoogleAuthBridge.signInWithGoogle();
+                  const res = await GoogleAuthBridge.signInWithGoogle(cid);
                   if (res.ok && res.user && res.user.email) {
                     state.settings.googleUser = {
                       name: res.user.name,
@@ -3552,8 +3585,6 @@
         renderGoogleBadge();
         bindEvents();
         renderCalendar();
-        // 페이지 로드 시 GIS 프롬프트를 자동 실행하지 않으며,
-        // GAS 웹 앱 환경일 때만 현재 접속한 세션 정보를 조용히 동기화합니다.
         if (GasBridge.isGasWebApp() && typeof google !== 'undefined' && google.script && typeof google.script.run === 'function') {
           GasBridge.syncSessionInfo(state.settings.sheetUrl).then((res) => {
             if (res.ok) {
