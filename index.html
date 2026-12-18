@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.49 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.50 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -838,7 +838,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.49</span>
+        <span class="brand-ver" id="appVersionBadge">v1.50</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -917,7 +917,7 @@
         <ul>
           <li>사원님들 개인 데이터는 개인 구글 계정및 로컬(사용PC, Mobile 기기)에 저장되며, 본인이외에는 열람할 수 없습니다.</li>
           <li>couwork는 개발목업이며, 데이터 보존을 책임지지않습니다.</li>
-          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-18 20:25 KST</span></li>
+          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-18 20:26 KST</span></li>
         </ul>
       </footer>
     </section>
@@ -1060,7 +1060,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v1.49')
+      .setTitle('CouWork v1.50')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1644,7 +1644,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.49';
+      const APP_VERSION = '1.50';
 
       function escapeHtml(str) {
         if (str === null || str === undefined) return '';
@@ -2797,9 +2797,9 @@ function apiPushAll(payload) {
                 const isWarn = sh.wageStatus && sh.wageStatus !== 'OK';
                 entry.className = 'cal-entry clickable-shift' + (isCls ? ' cls' : '') + (isWarn ? ' warn' : '');
                 const l1 = document.createElement('div'); l1.className = 'cal-line-1';
-                l1.textContent = (shIdx > 0 ? '[추가] ' : '') + formatCenterLabel(sh);
+                l1.textContent = formatCenterLabel(sh);
                 const l2 = document.createElement('div'); l2.className = 'cal-line-2';
-                l2.textContent = formatShiftLine(sh);
+                l2.textContent = formatShiftLine(sh) + (sh.startTime && sh.endTime ? ` (${sh.startTime}~${sh.endTime})` : '');
                 const l3 = document.createElement('div'); l3.className = 'cal-line-3';
                 l3.textContent = isWarn ? '임금확인필요' : formatAmountNoWon(sh.grossPay);
                 entry.appendChild(l1); entry.appendChild(l2); entry.appendChild(l3);
@@ -2812,18 +2812,6 @@ function apiPushAll(payload) {
                 }
                 td.appendChild(entry);
               });
-              if (Array.isArray(rec.extraShifts) && rec.extraShifts.length > 0) {
-                const addExtraBtn = document.createElement('button');
-                addExtraBtn.type = 'button';
-                addExtraBtn.className = 'cal-extra-btn';
-                addExtraBtn.textContent = '+ 추가근무 수정';
-                addExtraBtn.title = '클릭하여 추가근무 수정';
-                addExtraBtn.addEventListener('click', (ev) => {
-                  ev.stopPropagation();
-                  openExtraWorkEditModal(dateStr, rec.extraShifts.length - 1, true);
-                });
-                td.appendChild(addExtraBtn);
-              }
             }
             td.addEventListener('click', () => openWorkModal(dateStr));
             weekTr.appendChild(td);
