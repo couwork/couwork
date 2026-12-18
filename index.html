@@ -1,9 +1,9 @@
-\<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.75 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.76 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -845,7 +845,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.75</span>
+        <span class="brand-ver" id="appVersionBadge">v1.76</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1020,9 +1020,8 @@
           <div class="form-group">
             <label class="form-label" for="labCorpFilter">법인 구분</label>
             <select id="labCorpFilter" class="form-control">
-              <option value="ALL">전체 (CFS + CLS)</option>
-              <option value="CFS">CFS만</option>
-              <option value="CLS">CLS만</option>
+              <option value="CFS">CFS</option>
+              <option value="CLS">CLS</option>
             </select>
           </div>
         </div>
@@ -1764,7 +1763,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.75';
+      const APP_VERSION = '1.76';
 
       function escapeHtml(str) {
         if (str === null || str === undefined) return '';
@@ -3970,12 +3969,12 @@ function apiPushAll(payload) {
           dateInput.value = toDateStr(new Date());
         }
         const queryDateStr = dateInput.value;
-        const corpFilter = corpSelect.value || 'ALL';
+        const corpFilter = (corpSelect.value === 'CLS') ? 'CLS' : 'CFS';
+        corpSelect.value = corpFilter;
         const queryDate = parseDateStr(queryDateStr);
 
         const allRecords = getAllRecords().filter((r) => {
           if (!r || !r.date) return false;
-          if (corpFilter === 'ALL') return true;
           return (r.corp || 'CFS') === corpFilter;
         });
 
