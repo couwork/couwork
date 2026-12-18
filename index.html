@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.54 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.55 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -838,7 +838,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.54</span>
+        <span class="brand-ver" id="appVersionBadge">v1.55</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -917,7 +917,7 @@
         <ul>
           <li>사원님들 개인 데이터는 개인 구글 계정및 로컬(사용PC, Mobile 기기)에 저장되며, 본인이외에는 열람할 수 없습니다.</li>
           <li>couwork는 개발목업이며, 데이터 보존을 책임지지않습니다.</li>
-          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-18 21:35 KST</span></li>
+          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-18 22:48 KST</span></li>
         </ul>
       </footer>
     </section>
@@ -1057,15 +1057,40 @@ const META_SHEET_NAME = '_couwork_meta';
 const PART_SHEET_NAME = '_couwork_partitions';
 
 function doGet(e) {
-  const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
+  const p = (e &amp;&amp; e.parameter) || {};
+  const mode = p.mode || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v1.54')
+      .setTitle('CouWork v1.55')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
-  const info = apiGetSessionInfo('');
+  if (mode === 'pull') {
+    return jsonResponse_(apiPullAll(p.sheetIdOrUrl || ''));
+  }
+  const info = apiGetSessionInfo(p.sheetIdOrUrl || '');
+  return jsonResponse_(info);
+}
+
+function doPost(e) {
+  try {
+    const raw = (e &amp;&amp; e.postData &amp;&amp; e.postData.contents) || '{}';
+    const body = JSON.parse(raw);
+    const action = body.action || 'push';
+    if (action === 'status') {
+      return jsonResponse_(apiGetSessionInfo(body.sheetIdOrUrl || ''));
+    }
+    if (action === 'pull') {
+      return jsonResponse_(apiPullAll(body.sheetIdOrUrl || ''));
+    }
+    return jsonResponse_(apiPushAll(body));
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: err.message || String(err) });
+  }
+}
+
+function jsonResponse_(obj) {
   return ContentService
-    .createTextOutput(JSON.stringify(info))
+    .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -1656,7 +1681,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.54';
+      const APP_VERSION = '1.55';
 
       function escapeHtml(str) {
         if (str === null || str === undefined) return '';
@@ -1925,6 +1950,47 @@ function apiPushAll(payload) {
           });
         }
 
+        function isValidExecUrl_(url) {
+          return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9-_]+\/exec/i.test(String(url || '').trim());
+        }
+
+        async function fetchRemoteGas_(targetUrl, payload) {
+          if (!isValidExecUrl_(targetUrl)) {
+            throw new Error('올바른 Apps Script 웹 앱 URL(https://script.google.com/macros/s/.../exec)을 입력하세요.');
+          }
+          const action = (payload &amp;&amp; payload.action) || 'status';
+          if (action === 'pull' || action === 'status') {
+            const sep = targetUrl.includes('?') ? '&amp;' : '?';
+            const mode = action === 'pull' ? 'pull' : 'status';
+            const url = `${targetUrl}${sep}mode=${encodeURIComponent(mode)}&amp;_t=${Date.now()}`;
+            const resp = await fetch(url, { method: 'GET', redirect: 'follow' });
+            const text = await resp.text();
+            let parsed;
+            try { parsed = JSON.parse(text); } catch (e) {
+              throw new Error('원격 시트 응답이 JSON이 아닙니다. (웹 앱 액세스 권한을 확인하세요)');
+            }
+            if (!parsed || typeof parsed.ok !== 'boolean') {
+              throw new Error('원격 시트 응답 형식이 올바르지 않습니다.');
+            }
+            return parsed;
+          }
+          const resp = await fetch(targetUrl, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload || {})
+          });
+          const text = await resp.text();
+          let parsed;
+          try { parsed = JSON.parse(text); } catch (e) {
+            throw new Error('원격 시트 저장 응답이 JSON이 아닙니다. (웹 앱 액세스 권한을 확인하세요)');
+          }
+          if (!parsed || typeof parsed.ok !== 'boolean') {
+            throw new Error('원격 시트 저장 응답 형식이 올바르지 않습니다.');
+          }
+          return parsed;
+        }
+
         function callGasServer(fnName, payload) {
           return new Promise((resolve, reject) => {
             if (typeof google === 'undefined' || !google.script || typeof google.script.run !== 'function') {
@@ -1957,6 +2023,27 @@ function apiPushAll(payload) {
                 email: res.userEmail || meta.email,
                 sheetId: res.sheetId || meta.sheetId,
                 sheetUrl: res.sheetUrl || targetUrl || meta.sheetUrl,
+                dataVersion: Number(res.serverVersion || meta.dataVersion || 1),
+                lastSuccessAt: new Date().toLocaleString('ko-KR'),
+                lastErrorMsg: ''
+              });
+              return { ok: true, meta: okMeta };
+            } catch (err) {
+              const errMeta = saveSyncMeta({ lastErrorAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: err.message });
+              return { ok: false, error: err.message, meta: errMeta };
+            }
+          }
+          if (isValidExecUrl_(targetUrl)) {
+            try {
+              const res = await fetchRemoteGas_(targetUrl, { action: 'status', sheetIdOrUrl: targetUrl });
+              if (!res.ok) {
+                const errMeta = saveSyncMeta({ lastErrorAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: res.error || '원격 세션 조회 실패' });
+                return { ok: false, error: errMeta.lastErrorMsg, meta: errMeta };
+              }
+              const okMeta = saveSyncMeta({
+                email: res.userEmail || meta.email,
+                sheetId: res.sheetId || meta.sheetId,
+                sheetUrl: res.sheetUrl || targetUrl,
                 dataVersion: Number(res.serverVersion || meta.dataVersion || 1),
                 lastSuccessAt: new Date().toLocaleString('ko-KR'),
                 lastErrorMsg: ''
@@ -2027,9 +2114,31 @@ function apiPushAll(payload) {
             const errMeta = saveSyncMeta({ lastErrorAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: msg });
             return { ok: false, code: 'CONFLICT', error: msg, serverVersion: 2, meta: errMeta };
           }
-          const nextVer = forceOverwrite ? Math.max(baseVersion + 1, 3) : baseVersion + 1;
-          const okMeta = saveSyncMeta({ sheetUrl: targetUrl, dataVersion: nextVer, lastSuccessAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: '' });
-          return { ok: true, meta: okMeta };
+          try {
+            const res = await fetchRemoteGas_(targetUrl, {
+              action: 'push',
+              sheetIdOrUrl: targetUrl,
+              baseVersion,
+              forceOverwrite,
+              partitions: collectAllPartitions()
+            });
+            if (!res.ok) {
+              const errMeta = saveSyncMeta({ lastErrorAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: res.error || '원격 시트 내보내기 실패' });
+              return { ok: false, code: res.code || 'ERROR', error: errMeta.lastErrorMsg, serverVersion: res.serverVersion, meta: errMeta };
+            }
+            const okMeta = saveSyncMeta({
+              email: res.userEmail || meta.email,
+              sheetId: res.sheetId || meta.sheetId,
+              sheetUrl: res.sheetUrl || targetUrl,
+              dataVersion: Number(res.serverVersion || baseVersion + 1),
+              lastSuccessAt: new Date().toLocaleString('ko-KR'),
+              lastErrorMsg: ''
+            });
+            return { ok: true, meta: okMeta };
+          } catch (err) {
+            const errMeta = saveSyncMeta({ lastErrorAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: err.message });
+            return { ok: false, code: 'ERROR', error: err.message, meta: errMeta };
+          }
         }
 
         async function importFromSheet(sheetUrl) {
@@ -2063,9 +2172,27 @@ function apiPushAll(payload) {
             const errMeta = saveSyncMeta({ lastErrorAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: msg });
             return { ok: false, error: msg, meta: errMeta };
           }
-          const nextVer = Math.max(Number(meta.dataVersion || 1), 2);
-          const okMeta = saveSyncMeta({ sheetUrl: targetUrl, dataVersion: nextVer, lastSuccessAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: '' });
-          return { ok: true, meta: okMeta };
+          try {
+            const res = await fetchRemoteGas_(targetUrl, { action: 'pull', sheetIdOrUrl: targetUrl });
+            if (!res.ok || !res.partitions || typeof res.partitions !== 'object') {
+              const msg = (res &amp;&amp; res.error) || '원격 시트에서 유효한 데이터를 받지 못했습니다.';
+              const errMeta = saveSyncMeta({ lastErrorAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: msg });
+              return { ok: false, error: msg, meta: errMeta };
+            }
+            applyPartitionsToLocal(res.partitions);
+            const okMeta = saveSyncMeta({
+              email: res.userEmail || meta.email,
+              sheetId: res.sheetId || meta.sheetId,
+              sheetUrl: res.sheetUrl || targetUrl,
+              dataVersion: Number(res.serverVersion || meta.dataVersion || 1),
+              lastSuccessAt: new Date().toLocaleString('ko-KR'),
+              lastErrorMsg: ''
+            });
+            return { ok: true, meta: okMeta };
+          } catch (err) {
+            const errMeta = saveSyncMeta({ lastErrorAt: new Date().toLocaleString('ko-KR'), lastErrorMsg: err.message });
+            return { ok: false, error: err.message, meta: errMeta };
+          }
         }
 
         return { isGasWebApp, getSyncMeta, saveSyncMeta, hydrateInitialUser, syncSessionInfo, exportToSheet, importFromSheet };
