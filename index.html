@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.33 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.35 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -749,7 +749,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.33</span>
+        <span class="brand-ver" id="appVersionBadge">v1.35</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1125,10 +1125,12 @@ function apiPushAll(payload) {
             <label class="form-label" for="workCenterType">센터구분</label>
             <select id="workCenterType" class="form-control">
               <option value="ALL">전체</option>
-              <option value="CFS_상온">CFS 상온</option>
-              <option value="CFS_신선">CFS 신선</option>
-              <option value="CLS_FC">CLS FC</option>
-              <option value="CLS_Camp">CLS Camp</option>
+              <option value="상온">상온 (Core)</option>
+              <option value="상온반품">상온반품 (ARC)</option>
+              <option value="캠프">캠프 (Camp)</option>
+              <option value="신선">신선 (Fresh)</option>
+              <option value="신선이관">신선이관 (Fresh XD)</option>
+              <option value="신선나우">신선나우 (Fresh Now)</option>
             </select>
           </div>
 
@@ -1290,13 +1292,12 @@ function apiPushAll(payload) {
         <div class="form-group">
           <label class="form-label" for="ceTemp">온도/유형</label>
           <select id="ceTemp" class="form-control">
-            <option value="상온">상온</option>
-            <option value="신선">신선</option>
-            <option value="상온반품">상온반품</option>
-            <option value="신선이관">신선이관</option>
-            <option value="신선나우">신선나우</option>
-            <option value="반품">반품</option>
-            <option value="미확인">미확인</option>
+            <option value="상온">상온 (Core)</option>
+            <option value="상온반품">상온반품 (ARC)</option>
+            <option value="캠프">캠프 (Camp)</option>
+            <option value="신선">신선 (Fresh)</option>
+            <option value="신선이관">신선이관 (Fresh XD)</option>
+            <option value="신선나우">신선나우 (Fresh Now)</option>
           </select>
         </div>
       </div>
@@ -1377,7 +1378,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.33';
+      const APP_VERSION = '1.35';
 
       /* ==========================================================
          1. SECURITY & UTILITY HELPERS
@@ -1973,7 +1974,7 @@ function apiPushAll(payload) {
         { corp: 'CFS', region: '인천', name: '인천51', code: 'INC51', temp: '신선' },
         { corp: 'CFS', region: '인천', name: '인천52', code: 'INC52', temp: '신선' },
         { corp: 'CFS', region: '경기', name: '고양1', code: 'GOY1', temp: '상온' },
-        { corp: 'CFS', region: '경기', name: '고양3', code: 'GOY3', temp: '반품' },
+        { corp: 'CFS', region: '경기', name: '고양3', code: 'GOY3', temp: '상온반품' },
         { corp: 'CFS', region: '경기', name: '부천1', code: 'BUC1', temp: '상온' },
         { corp: 'CFS', region: '경기', name: '부천2', code: 'BUC2', temp: '신선' },
         { corp: 'CFS', region: '경기', name: '시흥1', code: 'SIH1', temp: '신선' },
@@ -1986,8 +1987,8 @@ function apiPushAll(payload) {
         { corp: 'CFS', region: '경기', name: '안성8', code: 'ANS8', temp: '상온' },
         { corp: 'CFS', region: '경기', name: '평택1', code: 'PYT1', temp: '상온' },
         { corp: 'CFS', region: '경기', name: '평택2', code: 'PYT2', temp: '신선' },
-        { corp: 'CFS', region: '경기', name: '평택4', code: 'PYT4', temp: '미확인' },
-        { corp: 'CFS', region: '경기', name: '평택5', code: 'PYT5', temp: '미확인' },
+        { corp: 'CFS', region: '경기', name: '평택4', code: 'PYT4', temp: '상온' },
+        { corp: 'CFS', region: '경기', name: '평택5', code: 'PYT5', temp: '상온' },
         { corp: 'CFS', region: '대전', name: '대전1', code: 'DAJ1', temp: '신선' },
         { corp: 'CFS', region: '충청', name: '천안1', code: 'CHA1', temp: '상온' },
         { corp: 'CFS', region: '충청', name: '천안2', code: 'CHA2', temp: '상온' },
@@ -2130,6 +2131,13 @@ function apiPushAll(payload) {
         } catch (err) {
           state.centers = [...INITIAL_CENTERS];
         }
+        state.centers = state.centers.map((c) => {
+          const code = String((c && c.code) || '').toUpperCase();
+          const nextTemp = code === 'GOY3' ? '상온반품'
+            : (code === 'PYT4' || code === 'PYT5') ? '상온'
+            : inferCenterType(c);
+          return { ...c, temp: nextTemp };
+        });
 
         try {
           const sRaw = localStorage.getItem(KEY_SETTINGS);
@@ -3080,13 +3088,40 @@ function apiPushAll(payload) {
       /* ==========================================================
          7. WORK INPUT MODAL & QUICK TIME BUTTONS
          ========================================================== */
+      const ALLOWED_CENTER_TYPES = ['상온', '상온반품', '캠프', '신선', '신선이관', '신선나우'];
+
+      function normalizeCenterType(rawType, center) {
+        const val = String(rawType || '').trim();
+        if (ALLOWED_CENTER_TYPES.includes(val)) return val;
+        if (val === '반품') return '상온반품';
+        if (val === 'CLS_Camp' || val === '캠프') return '캠프';
+        if (val === 'CFS_상온') return '상온';
+        if (val === 'CFS_신선') return '신선';
+        if (val === 'CLS_FC') {
+          const temp = String((center && center.temp) || '');
+          if (temp === '신선나우') return '신선나우';
+          if (temp === '신선이관') return '신선이관';
+          if (temp === '신선') return '신선';
+          return '상온';
+        }
+        return inferCenterType(center);
+      }
+
       function inferCenterType(center) {
-        if (!center) return 'CFS_상온';
+        if (!center) return '상온';
+        const temp = String(center.temp || '').trim();
+        if (ALLOWED_CENTER_TYPES.includes(temp)) return temp;
+        if (temp === '반품') return '상온반품';
         const corp = String(center.corp || 'CFS').toUpperCase();
-        const temp = String(center.temp || '');
-        if (corp === 'CLS') return 'CLS_FC';
-        if (temp.includes('상온')) return 'CFS_상온';
-        return 'CFS_신선';
+        return corp === 'CLS' ? '상온' : '상온';
+      }
+
+      function isFreshFamilyType(centerType) {
+        return centerType === '신선' || centerType === '신선이관' || centerType === '신선나우';
+      }
+
+      function isCoreFamilyType(centerType) {
+        return centerType === '상온' || centerType === '상온반품';
       }
 
       function getFilteredCenters(query = '') {
@@ -3095,14 +3130,8 @@ function apiPushAll(payload) {
 
         return state.centers
           .filter((c) => {
-            const corp = c.corp || 'CFS';
-            const temp = c.temp || '';
             if (typeVal === 'ALL') return true;
-            if (typeVal === 'CFS_상온') return corp === 'CFS' && temp.includes('상온');
-            if (typeVal === 'CFS_신선') return corp === 'CFS' && !temp.includes('상온');
-            if (typeVal === 'CLS_FC') return corp === 'CLS';
-            if (typeVal === 'CLS_Camp') return false;
-            return true;
+            return inferCenterType(c) === typeVal;
           })
           .filter((c) => {
             if (!q) return true;
@@ -3252,25 +3281,49 @@ function apiPushAll(payload) {
       }
 
       function applyDefaultTimesForSelection() {
-        const centerType = document.getElementById('workCenterType').value;
+        const rawType = document.getElementById('workCenterType').value;
+        const selCode = resolveSelectedCodeFromForm();
+        const centerType = rawType === 'ALL'
+          ? inferCenterType(state.centers.find((c) => c.code === selCode))
+          : normalizeCenterType(rawType);
         const shift = document.getElementById('workShift').value;
         const proc = document.getElementById('workProcess').value;
         const procGroup = getProcGroup(proc);
-        const selCode = resolveSelectedCodeFromForm();
         const isInc17or39 = selCode === 'INC17' || selCode === 'INC39';
         const isSen2orBuc2 = selCode === 'SEN2' || selCode === 'BUC2';
+        const isInc49 = selCode === 'INC49';
+
+        // 캠프(Camp): 기본설정시간 없음 -> 유저가 직접 시간 입력
+        if (centerType === '캠프') {
+          state.isEarlyStart = false;
+          state.isOvertime = false;
+          state.grossPayManuallyEdited = false;
+          state.netPayManuallyEdited = false;
+          const startEl = document.getElementById('workStartTime');
+          const endEl = document.getElementById('workEndTime');
+          startEl.readOnly = false;
+          endEl.readOnly = false;
+          document.getElementById('quickStartRow').innerHTML = '';
+          document.getElementById('quickEndRow').innerHTML = '';
+          return;
+        }
+
+        const effectiveType = (centerType === '상온반품' && isInc49)
+          ? '신선'
+          : (centerType === '상온반품' ? '상온' : centerType);
 
         let defStart = '08:00';
         let defEnd = '18:00';
 
-        if (centerType === 'CFS_상온') {
+        if (effectiveType === '상온') {
           if (shift === '주간조') { defStart = '08:00'; defEnd = '18:00'; }
           else if (shift === '오후조') { defStart = '18:00'; defEnd = '04:00'; }
           else if (shift === '심야조') {
             defStart = procGroup === 'HUB' ? '20:00' : '21:00';
             defEnd = procGroup === 'HUB' ? '05:00' : '06:00';
           }
-        } else if (centerType === 'CFS_신선') {
+        } else {
+          // 신선 / 신선이관 / 신선나우 (및 인천49 ARC 예외)
           if (shift === '주간조') { defStart = '08:00'; defEnd = '17:00'; }
           else if (shift === '주간숏') { defStart = '08:00'; defEnd = isSen2orBuc2 ? '11:30' : '12:30'; }
           else if (shift === '오후조') {
@@ -3280,11 +3333,6 @@ function apiPushAll(payload) {
           }
           else if (shift === '심야조') { defStart = '21:00'; defEnd = '06:00'; }
           else if (shift === '심야숏') { defStart = '21:00'; defEnd = '02:00'; }
-        } else if (centerType.startsWith('CLS')) {
-          if (shift === '주간조') { defStart = '08:00'; defEnd = '18:00'; }
-          else if (shift === '오후조') { defStart = '18:00'; defEnd = '01:30'; }
-          else if (shift === '심야조') { defStart = '01:00'; defEnd = '09:00'; }
-          else if (shift === '주간숏') { defStart = '09:00'; defEnd = '13:30'; }
         }
 
         state.baseStartTime = defStart;
@@ -3705,9 +3753,41 @@ function apiPushAll(payload) {
 
         const searchInput = document.getElementById('workCenterSearch');
         searchInput.addEventListener('focus', () => renderCenterDropdown(searchInput.value));
+        function findMatchingCenter(rawQuery) {
+          const q = String(rawQuery || '').trim().toLowerCase();
+          if (!q) return null;
+          // 1) Exact code or name match
+          let found = state.centers.find((c) =>
+            (c.code && c.code.toLowerCase() === q) || (c.name && c.name.toLowerCase() === q)
+          );
+          if (found) return found;
+          // 2) Match inside "이름 (코드)" pattern
+          const parenMatch = q.match(/\(([^)]+)\)/);
+          if (parenMatch) {
+            const inside = parenMatch[1].trim().toLowerCase();
+            found = state.centers.find((c) => c.code && c.code.toLowerCase() === inside);
+            if (found) return found;
+          }
+          // 3) Token / prefix match on code
+          const compact = q.replace(/\s+/g, '');
+          found = state.centers.find((c) => c.code && c.code.toLowerCase() === compact);
+          return found || null;
+        }
+
         searchInput.addEventListener('input', () => {
           delete searchInput.dataset.selectedCode;
           delete searchInput.dataset.selectedName;
+          const matched = findMatchingCenter(searchInput.value);
+          if (matched) {
+            const typeSelect = document.getElementById('workCenterType');
+            const targetType = inferCenterType(matched);
+            if (typeSelect.value !== targetType) {
+              typeSelect.value = targetType;
+            }
+            searchInput.dataset.selectedCode = matched.code;
+            searchInput.dataset.selectedName = matched.name;
+            renderRecentCentersQuickButtons(document.getElementById('workDate').value);
+          }
           renderCenterDropdown(searchInput.value);
           applyDefaultTimesForSelection();
           calculateWorkDraft();
@@ -3903,7 +3983,7 @@ function apiPushAll(payload) {
           document.getElementById('ceRegion').value = '경기';
           document.getElementById('ceName').value = searchInput.dataset.selectedName || '';
           document.getElementById('ceCode').value = curCode;
-          document.getElementById('ceTemp').value = typeVal.includes('신선') ? '신선' : '상온';
+          document.getElementById('ceTemp').value = ALLOWED_CENTER_TYPES.includes(typeVal) ? typeVal : '상온';
           populateCenterSelect(curCode);
           document.getElementById('centerModalBackdrop').classList.add('open');
         });
