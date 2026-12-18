@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.36 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v1.37 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -749,7 +749,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.36</span>
+        <span class="brand-ver" id="appVersionBadge">v1.37</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1379,7 +1379,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.36';
+      const APP_VERSION = '1.37';
 
       /* ==========================================================
          1. SECURITY & UTILITY HELPERS
@@ -2281,9 +2281,17 @@ function apiPushAll(payload) {
         }
       }
 
+      function mapCenterTypeToWageKey(centerType, proc) {
+        if (centerType === '상온반품' || (centerType === '상온' && proc === 'AR')) return 'CFS_상온';
+        if (centerType === '상온' || centerType === 'CFS_상온') return 'CFS_상온';
+        if (centerType === '신선' || centerType === '신선이관' || centerType === '신선나우' || centerType === 'CFS_신선') return 'CFS_신선';
+        if (centerType === '캠프' || centerType === 'CLS_FC' || centerType === 'CLS_Camp') return 'CLS_FC';
+        return centerType;
+      }
+
       function lookupWageRule(centerType, shift, proc, startTime, endTime, isHoliday) {
         const procGroup = getProcGroup(proc);
-        const effectiveCenterType = (centerType === '상온반품' || (centerType === '상온' && proc === 'AR')) ? 'CFS_상온' : centerType;
+        const effectiveCenterType = mapCenterTypeToWageKey(centerType, proc);
         const candidates = WAGE_RULES.filter((r) => {
           if (r.centerType !== effectiveCenterType) return false;
           if (r.shift !== shift) return false;
@@ -2311,7 +2319,7 @@ function apiPushAll(payload) {
 
       function getHourlyRate(year, centerType, proc) {
         const yWages = state.wagesYearly[year] || { cfsFc: 10390, cfsHub: 10630, cls: 10320 };
-        if (centerType.startsWith('CLS')) return Number(yWages.cls) || 10320;
+        if (centerType === '캠프' || centerType.startsWith('CLS')) return Number(yWages.cls) || 10320;
         if (proc === 'HUB') return Number(yWages.cfsHub) || 10630;
         return Number(yWages.cfsFc) || 10390;
       }
@@ -2392,7 +2400,8 @@ function apiPushAll(payload) {
           : 0;
         const adjPay = extraPay - deductionPay;
 
-        const weekInfo = estimateWeeklyHolidayForDate(dateStr, centerType.startsWith('CLS') ? 'CLS' : 'CFS', Math.max(0, basePay + adjPay));
+        const corpKey = (centerType === '캠프' || centerType.startsWith('CLS')) ? 'CLS' : 'CFS';
+        const weekInfo = estimateWeeklyHolidayForDate(dateStr, corpKey, Math.max(0, basePay + adjPay));
         const autoGross = Math.max(0, basePay + adjPay + incentive + transport);
 
         let grossPay = autoGross;
@@ -2402,7 +2411,7 @@ function apiPushAll(payload) {
           document.getElementById('workGrossPay').value = grossPay;
         }
 
-        const autoNet = estimateNetForSingleShift(dateStr, centerType.startsWith('CLS') ? 'CLS' : 'CFS', grossPay, transport);
+        const autoNet = estimateNetForSingleShift(dateStr, corpKey, grossPay, transport);
         let netPay = autoNet;
         if (state.netPayManuallyEdited) {
           netPay = Math.max(0, Number(document.getElementById('workNetPay').value) || 0);
@@ -3390,11 +3399,12 @@ function apiPushAll(payload) {
         let startOpts = [];
         let endOpts = [];
 
-        if (centerType === 'CFS_신선' && shift === '오후조') {
+        const mappedQtType = mapCenterTypeToWageKey(centerType, document.getElementById('workProcess').value);
+        if (mappedQtType === 'CFS_신선' && shift === '오후조') {
           startOpts = ['15:00', '17:00', '17:30'];
-        } else if (centerType === 'CFS_상온' && shift === '오후조') {
+        } else if (mappedQtType === 'CFS_상온' && shift === '오후조') {
           startOpts = ['18:00', '19:00'];
-        } else if (centerType.startsWith('CLS')) {
+        } else if (mappedQtType === 'CLS_FC') {
           const clsPairMap = {
             '오후조': [
               { start: '18:00', end: '01:30', label: '18:00→01:30' },
@@ -3892,7 +3902,7 @@ function apiPushAll(payload) {
             return;
           }
           const centerType = document.getElementById('workCenterType').value;
-          const corp = centerType.startsWith('CLS') ? 'CLS' : 'CFS';
+          const corp = (centerType === '캠프' || centerType.startsWith('CLS')) ? 'CLS' : 'CFS';
           const rawSearch = searchInput.value.trim();
           const selectedCode = searchInput.dataset.selectedCode || rawSearch.toUpperCase();
           const selectedName = searchInput.dataset.selectedName || rawSearch.replace(/\s*\([^)]*\)\s*$/, '');
