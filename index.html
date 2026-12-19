@@ -1054,7 +1054,7 @@
         <ul>
           <li>사원님들 개인 데이터는 개인 구글 계정및 로컬(사용PC, Mobile 기기)에 저장되며, 본인이외에는 열람할 수 없습니다.</li>
           <li>couwork는 개발목업이며, 데이터 보존을 책임지지않습니다.</li>
-          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-20 01:36 KST</span></li>
+          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-20 01:38 KST</span></li>
         </ul>
       </footer>
     </section>
@@ -3690,33 +3690,52 @@ function apiPushAll(payload) {
           };
           const countWorkable = (datesArr) => datesArr.filter(isWeekdayWorkable).length;
           const countWorked = (datesArr) => datesArr.filter((dStr) => workedDateSet.has(dStr)).length;
-          const formatGoalText = (labelPrefix, datesArr) => {
-            const req = countWorkable(datesArr);
-            const done = countWorked(datesArr);
-            if (req <= 0) return `${labelPrefix} 소정근무일 없음 (달성률 0%)`;
-            const pct = Math.min(100, Math.round((done / req) * 100));
-            if (done >= req) return `${labelPrefix} ${done}/${req}일 만근달성 (달성률 ${pct}%)`;
-            if (done === 0) return `${labelPrefix} 0/${req}일 달성 (달성률 0% · ${req}일 근무필요)`;
-            return `${labelPrefix} ${done}/${req}일 달성 (달성률 ${pct}% · ${req - done}일 근무필요)`;
+
+          const buildGoalLines = () => {
+            const lines = [];
+            const cutDay = leaveDay || 24;
+            const hasLeaveBoundaryInWeek = weekDates.some((dStr) => {
+              const dt = parseDateStr(dStr);
+              return dt.getFullYear() === year && dt.getMonth() === month && dt.getDate() === cutDay;
+            });
+            if (hasLeaveBoundaryInWeek) {
+              const beforeDates = weekDates.filter((dStr) => {
+                const dt = parseDateStr(dStr);
+                return dt.getFullYear() === year && dt.getMonth() === month && dt.getDate() <= cutDay;
+              });
+              const afterDates = weekDates.filter((dStr) => {
+                const dt = parseDateStr(dStr);
+                return dt.getFullYear() === year && dt.getMonth() === month && dt.getDate() > cutDay;
+              });
+              const bStart = beforeDates.length ? parseDateStr(beforeDates[0]).getDate() : 1;
+              const bEnd = beforeDates.length ? parseDateStr(beforeDates[beforeDates.length - 1]).getDate() : cutDay;
+              const bDone = countWorked(beforeDates);
+              const bReq = Math.max(1, countWorkable(beforeDates));
+              const bPct = Math.round((bDone / bReq) * 100);
+              lines.push(`${bStart}-${bEnd}일은 ${bEnd}일까지(${bDone}일 달성) ${bDone}/${bReq}달성(${bPct}%)`);
+
+              const aReq = Math.max(1, countWorkable(afterDates));
+              const aDone = weekRecs.length;
+              const aPct = Math.round((aDone / aReq) * 100);
+              lines.push(`${aDone}/${aReq}달성(${aPct}%)`);
+            } else {
+              const req = countWorkable(weekDates);
+              const done = countWorked(weekDates);
+              if (req <= 0) {
+                lines.push('주간 소정근무일 없음 (달성률 0%)');
+              } else {
+                const pct = Math.round((done / req) * 100);
+                if (done >= req) lines.push(`주간 ${done}/${req}일 만근달성 (달성률 ${pct}%)`);
+                else if (done === 0) lines.push(`주간 0/${req}일 달성 (달성률 0% · ${req}일 근무필요)`);
+                else lines.push(`주간 ${done}/${req}일 달성 (달성률 ${pct}% · ${req - done}일 근무필요)`);
+              }
+            }
+            return lines;
           };
 
-          // v0.61: 만근연차수당 인터페이스 표시 시 주간 만근 달성/달성률 표시 (23~29일 주 23-24일 + 5/4달성 병기)
-          const is23To29Week = weekDates.some((d) => d.endsWith('-23')) && weekDates.some((d) => d.endsWith('-29'));
-          let goalText = formatGoalText('주간', weekDates);
-          if (is23To29Week) {
-            const sub23_24 = weekDates.filter((d) => {
-              const day = Number(d.split('-')[2]);
-              return day === 23 || day === 24;
-            });
-            const req23_24 = Math.max(1, countWorkable(sub23_24));
-            const done23_24 = countWorked(sub23_24);
-            const totalDoneWeek = weekRecs.length;
-            const reqWeek = Math.max(1, countWorkable(weekDates));
-            const pctWeek = Math.round((totalDoneWeek / reqWeek) * 100);
-            goalText = `${done23_24}일까지(${done23_24}일 달성) ${totalDoneWeek}/${reqWeek}달성(${pctWeek}%)`;
-          }
-          const goalHtml = annualEnabled
-            ? `<div class="week-goal-line" style="margin-top:4px; font-size:11px; font-weight:700; color:var(--text-sub);">${escapeHtml(goalText)}</div>`
+          const goalLines = annualEnabled ? buildGoalLines() : [];
+          const goalHtml = goalLines.length
+            ? `<div class="week-goal-line" style="margin-top:4px; font-size:11px; font-weight:700; color:var(--text-sub); display:flex; flex-wrap:wrap; gap:8px;">${goalLines.map((t) => `<span>${escapeHtml(t)}</span>`).join('')}</div>`
             : '';
 
           summaryTd.innerHTML = `
@@ -4502,277 +4521,1189 @@ function apiPushAll(payload) {
         const actualHours = Number(Math.max(0, calcDurationHours(startTime, endTime) - breakHrs).toFixed(2));
         const inc = Math.round(Math.max(0, Number(document.getElementById('extraIncentive').value) || 0) * 10000);
         const tr = Math.max(0, Number(document.getElementById('extraTransport').value) || 0);
-        const gross = Math.max(0, Number(document.getElementById('workGrossPay').value) || 0);
-          const transport = Math.max(0, Number(document.getElementById('workTransport').value) || 0);
-          const dateStr = document.getElementById('workDate').value || toDateStr(new Date());
-          const corp = (state.editingRecord && state.editingRecord.corp) || 'CFS';
-          if (!state.netPayManuallyEdited) {
-            document.getElementById('workNetPay').value = estimateNetForSingleShift(dateStr, corp, gross, transport);
+        const gross = Math.max(0, Number(document.getElementById('extraGrossPay').value) || 0);
+        document.getElementById('extraBreakHint').textContent = `휴게시간: ${breakHrs}시간 (${corp})`;
+        document.getElementById('extraCalcHours').textContent = `${actualHours.toFixed(1)}시간`;
+        document.getElementById('extraCalcGross').textContent = formatWon(gross + inc + tr);
+      }
+
+      let editingExtraIndex = null;
+
+      function openExtraWorkEditModal(dateStr, extraIdx = null, skipConfirm = false) {
+        const existing = getRecordByDate(dateStr);
+        if (!existing) {
+          showToast('먼저 기본 근무를 저장한 뒤 추가근무를 입력하세요.', 'error');
+          return;
+        }
+        const openForm = () => {
+          editingExtraIndex = (typeof extraIdx === 'number' && extraIdx >= 0) ? extraIdx : null;
+          const extras = Array.isArray(existing.extraShifts) ? existing.extraShifts : [];
+          const target = editingExtraIndex !== null ? extras[editingExtraIndex] : null;
+
+          document.getElementById('extraWorkModalTitle').textContent =
+            editingExtraIndex !== null ? `추가근무 수정 (#${editingExtraIndex + 1})` : '추가근무 입력';
+          const delExtraBtn = document.getElementById('btnDeleteExtraWork');
+          if (delExtraBtn) delExtraBtn.style.display = editingExtraIndex !== null ? 'inline-flex' : 'none';
+          document.getElementById('extraWorkDate').value = dateStr;
+
+          if (target) {
+            const matched = state.centers.find((c) => c.code && c.code.toUpperCase() === String(target.centerCode || '').toUpperCase());
+            const mode = state.settings.centerDisplayMode || 'ko';
+            document.getElementById('extraCenterType').value = target.centerType || 'ALL';
+            const exSearch = document.getElementById('extraCenterSearch');
+            exSearch.value = matched
+              ? (mode === 'en' ? matched.code : `${matched.name} (${matched.code})`)
+              : (target.centerName || target.centerCode || '');
+            if (matched) {
+              exSearch.dataset.selectedCode = matched.code;
+              exSearch.dataset.selectedName = matched.name;
+            } else {
+              delete exSearch.dataset.selectedCode;
+              delete exSearch.dataset.selectedName;
+            }
+            document.getElementById('extraShift').value = target.shift || '오후조';
+            document.getElementById('extraProcess').value = target.process || 'HUB';
+            document.getElementById('extraDetail').value = target.detail || '복수근무';
+            document.getElementById('extraStartTime').value = target.startTime || '17:00';
+            document.getElementById('extraEndTime').value = target.endTime || '03:00';
+            document.getElementById('extraIsHoliday').checked = Boolean(target.isHoliday);
+            document.getElementById('extraIncentive').value = target.incentive ? (Number(target.incentive) / 10000).toFixed(1) : '0.0';
+            document.getElementById('extraTransport').value = target.transport || 0;
+            const baseGross = Math.max(0, (Number(target.grossPay) || 0) - (Number(target.incentive) || 0) - (Number(target.transport) || 0));
+            document.getElementById('extraGrossPay').value = baseGross;
+            document.getElementById('extraNetPay').value = target.netPay || 0;
+            document.getElementById('extraMemo').value = target.memo || '';
+          } else {
+            document.getElementById('extraCenterType').value = existing.centerType || 'ALL';
+            const exSearch = document.getElementById('extraCenterSearch');
+            exSearch.value = '';
+            delete exSearch.dataset.selectedCode;
+            delete exSearch.dataset.selectedName;
+            document.getElementById('extraShift').value = existing.shift || '오후조';
+            document.getElementById('extraProcess').value = existing.process || 'HUB';
+            document.getElementById('extraDetail').value = '복수근무';
+            document.getElementById('extraStartTime').value = '17:00';
+            document.getElementById('extraEndTime').value = '03:00';
+            document.getElementById('extraIsHoliday').checked = Boolean(existing.isHoliday);
+            document.getElementById('extraIncentive').value = '0.0';
+            document.getElementById('extraTransport').value = 0;
+            document.getElementById('extraGrossPay').value = 0;
+            document.getElementById('extraNetPay').value = 0;
+            document.getElementById('extraMemo').value = '';
           }
-          calculateWorkDraft();
+
+          recalcExtraDraft();
+          document.getElementById('extraWorkModalBackdrop').classList.add('open');
+        };
+
+        if (skipConfirm || editingExtraIndex !== null || (typeof extraIdx === 'number' && extraIdx >= 0)) {
+          openForm();
+          return;
+        }
+        openConfirm(
+          '건강 우려 확인',
+          '사원님의 건강이 우려됩니다. 입력하시겠습니까?',
+          (yes) => { if (yes) openForm(); }
+        );
+      }
+
+      function triggerExtraWorkPopup() {
+        const dateStr = document.getElementById('workDate').value;
+        if (!dateStr) return;
+        openExtraWorkEditModal(dateStr, null, false);
+      }
+
+      function openYearJumpModal() {
+        const ySel = document.getElementById('jumpYearSelect');
+        const mSel = document.getElementById('jumpMonthSelect');
+        const years = [];
+        for (let y = 2022; y <= 2030; y++) years.push(y);
+        ySel.innerHTML = years.map((y) => `<option value="${y}">${y}년</option>`).join('');
+        mSel.innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i}">${i + 1}월</option>`).join('');
+        ySel.value = String(state.calYear);
+        mSel.value = String(state.calMonth);
+        document.getElementById('yearJumpModalBackdrop').classList.add('open');
+      }
+
+      function closeYearJumpModal() {
+        document.getElementById('yearJumpModalBackdrop').classList.remove('open');
+      }
+
+      function renderLabView() {
+        const dateInput = document.getElementById('labQueryDate');
+        const corpSelect = document.getElementById('labCorpFilter');
+        if (!dateInput || !corpSelect) return;
+
+        if (!dateInput.value) {
+          dateInput.value = toDateStr(new Date());
+        }
+        const queryDateStr = dateInput.value;
+        const corpFilter = (corpSelect.value === 'CLS') ? 'CLS' : 'CFS';
+        corpSelect.value = corpFilter;
+        const queryDate = parseDateStr(queryDateStr);
+        const breakMode = state.settings.labBreakMode || 'break';
+        const lastQuitDate = state.settings.lastQuitDate || '';
+        document.getElementById('btnLabBreakYes')?.classList.toggle('active', breakMode === 'break');
+        document.getElementById('btnLabBreakNo')?.classList.toggle('active', breakMode === 'nobreak');
+        const quitCap = document.getElementById('labLastQuitCaption');
+        if (quitCap) {
+          quitCap.textContent = lastQuitDate
+            ? `설정된 최근 퇴사일: ${lastQuitDate} (${breakMode === 'nobreak' ? '단절기간 미산입·이전조건 승계' : '단절조건 적용'})`
+            : `설정된 최근 퇴사일: 없음 (${breakMode === 'nobreak' ? '미단절조건' : '단절조건'})`;
+        }
+
+        const allRecords = getAllRecords().filter((r) => {
+          if (!r || !r.date) return false;
+          return (r.corp || 'CFS') === corpFilter;
         });
 
+        const getRecordTotalHours = (r) => {
+          const baseH = Number(r.actualHours) || 0;
+          const exH = Array.isArray(r.extraShifts)
+            ? r.extraShifts.reduce((acc, ex) => acc + (Number(ex && ex.actualHours) || 0), 0)
+            : 0;
+          return baseH + exH;
+        };
+
+        const sortedAscRecords = [...allRecords].sort((a, b) => a.date.localeCompare(b.date));
+        const blocksDesc = [];
+        let BLOCK_COUNT = 13;
+
+        if (breakMode === 'nobreak') {
+          let anchorDt = null;
+          let anchorLabel = '';
+          if (lastQuitDate) {
+            const qd = parseDateStr(lastQuitDate);
+            qd.setDate(qd.getDate() + 1); // 최근 퇴사일 그 이후부터
+            anchorDt = qd;
+            anchorLabel = `최근퇴사일(${lastQuitDate}) 이후`;
+          } else if (sortedAscRecords.length > 0) {
+            anchorDt = parseDateStr(sortedAscRecords[0].date);
+            anchorLabel = `첫 근무일(${sortedAscRecords[0].date})`;
+          }
+
+          if (quitCap) {
+            quitCap.textContent = anchorDt
+              ? `기준 시작일: ${toDateStr(anchorDt)} (${anchorLabel} · 미단절조건 4주 누적 조회)`
+              : '설정된 최근 퇴사일: 없음 (근무 기록이 없어 4주 구간을 생성할 수 없습니다)';
+          }
+
+          if (anchorDt && anchorDt <= queryDate) {
+            const forwardBlocks = [];
+            let i = 0;
+            while (true) {
+              const startDt = new Date(anchorDt);
+              startDt.setDate(anchorDt.getDate() + i * 28);
+              if (startDt > queryDate) break;
+              const endDt = new Date(startDt);
+              endDt.setDate(startDt.getDate() + 27);
+              const startStr = toDateStr(startDt);
+              const endStr = toDateStr(endDt);
+
+              const matched = allRecords.filter((r) => r.date >= startStr && r.date <= endStr);
+              const totalHours = matched.reduce((sum, r) => sum + getRecordTotalHours(r), 0);
+              const avgWeeklyHours = totalHours / 4;
+              const qualified = avgWeeklyHours >= 15; // 4주 합계 60시간 이상
+
+              forwardBlocks.push({
+                indexFromQuery: i + 1,
+                startStr,
+                endStr,
+                startDt,
+                endDt,
+                days: matched.length,
+                totalHours: Number(totalHours.toFixed(1)),
+                avgWeeklyHours: Number(avgWeeklyHours.toFixed(1)),
+                qualified
+              });
+              i++;
+            }
+            forwardBlocks.reverse().forEach((b) => blocksDesc.push(b));
+            BLOCK_COUNT = Math.max(13, blocksDesc.length);
+          }
+        } else {
+          // 4주(28일) 블록을 조회날로부터 과거 방향으로 13개(약 1년 / 52주) 생성
+          for (let i = 0; i < BLOCK_COUNT; i++) {
+            const endDt = new Date(queryDate);
+            endDt.setDate(queryDate.getDate() - i * 28);
+            const startDt = new Date(endDt);
+            startDt.setDate(endDt.getDate() - 27);
+            const startStr = toDateStr(startDt);
+            const endStr = toDateStr(endDt);
+
+            const matched = allRecords.filter((r) => r.date >= startStr && r.date <= endStr);
+            const totalHours = matched.reduce((sum, r) => sum + getRecordTotalHours(r), 0);
+            const avgWeeklyHours = totalHours / 4;
+            const qualified = avgWeeklyHours >= 15; // 4주 합계 60시간 이상
+
+            blocksDesc.push({
+              indexFromQuery: i + 1,
+              startStr,
+              endStr,
+              startDt,
+              endDt,
+              days: matched.length,
+              totalHours: Number(totalHours.toFixed(1)),
+              avgWeeklyHours: Number(avgWeeklyHours.toFixed(1)),
+              qualified
+            });
+          }
+        }
+
+        // 연속 충족 구간 계산 (가장 최근 블록 i=0부터 연속으로 15h 이상인 구간)
+        let consecutiveQualified = 0;
+        for (let i = 0; i < blocksDesc.length; i++) {
+          if (blocksDesc[i].qualified) consecutiveQualified++;
+          else break;
+        }
+
+        const totalQualifiedBlocks = blocksDesc.filter((b) => b.qualified).length;
+        const qualifyingBlocksAsc = blocksDesc.filter((b) => b.qualified).sort((a, b) => a.startStr.localeCompare(b.startStr));
+
+        let startDateLabel = '-';
+        let expectedDateLabel = '-';
+        let statusTag = '<span class="tag tag-warn">미충족</span>';
+        let statusNote = '4주 주평균 15시간(합계 60시간) 이상 구간이 없습니다.';
+
+        if (consecutiveQualified > 0) {
+          const streakBlocks = blocksDesc.slice(0, consecutiveQualified).sort((a, b) => a.startStr.localeCompare(b.startStr));
+          const accrualStartDt = streakBlocks[0].startDt;
+          const expectedDt = new Date(accrualStartDt);
+          expectedDt.setFullYear(accrualStartDt.getFullYear() + 1);
+
+          startDateLabel = toDateStr(accrualStartDt);
+          expectedDateLabel = toDateStr(expectedDt);
+
+          const reached = queryDate >= expectedDt;
+          statusTag = reached
+            ? '<span class="tag tag-fresh">퇴직금 요건 충족(예상)</span>'
+            : '<span class="tag tag-cfs">기산 진행중</span>';
+          statusNote = reached
+            ? `연속 ${consecutiveQualified}블록(${consecutiveQualified * 4}주) 주평균 15h+(60h+) 유지 및 1년 경과`
+            : `연속 ${consecutiveQualified}블록(${consecutiveQualified * 4}주) 주평균 15h+(60h+) 유지 중`;
+        } else if (qualifyingBlocksAsc.length > 0) {
+          const latestQual = qualifyingBlocksAsc[qualifyingBlocksAsc.length - 1];
+          startDateLabel = `${latestQual.startStr} (단절됨)`;
+          const expTmp = new Date(latestQual.startDt);
+          expTmp.setFullYear(latestQual.startDt.getFullYear() + 1);
+          expectedDateLabel = `${toDateStr(expTmp)} (참고)`;
+          statusTag = '<span class="tag tag-danger">최근 4주 미달</span>';
+          statusNote = '조회날 직전 4주 구간이 주평균 15시간(합계 60시간) 미만입니다.';
+        }
+
+        const progressPct = Math.min(100, Math.round((consecutiveQualified / BLOCK_COUNT) * 100));
+
+        const totalWeeksLabel = breakMode === 'break'
+          ? `${consecutiveQualified * 4}주 (단절조건 · 연속 ${consecutiveQualified}블록)`
+          : `${totalQualifiedBlocks * 4}주 (미단절조건 · 누적 ${totalQualifiedBlocks}블록)`;
+        document.getElementById('labSummaryGrid').innerHTML = `
+          <div class="stat-box">
+            <div class="stat-label">퇴직가능 기산 시작일</div>
+            <div class="stat-value primary">${escapeHtml(startDateLabel)}</div>
+            <div class="stat-note">${statusTag}</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">퇴직가능 예상일</div>
+            <div class="stat-value success">${escapeHtml(expectedDateLabel)}</div>
+            <div class="stat-note">기산 시작일 + 1년 기준</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">총 충족 기간 (단절/누적)</div>
+            <div class="stat-value">${escapeHtml(breakMode === 'break' ? `${consecutiveQualified * 4}주` : `${totalQualifiedBlocks * 4}주`)}</div>
+            <div class="stat-note">${escapeHtml(totalWeeksLabel)} · ${consecutiveQualified}/${BLOCK_COUNT}블록</div>
+          </div>
+        `;
+
+        document.getElementById('labProgressBar').style.width = `${progressPct}%`;
+        document.getElementById('labProgressCaption').textContent =
+          `연속 충족 진척도: ${consecutiveQualified * 4}주 / ${BLOCK_COUNT * 4}주 (52주 기준 ${progressPct}%)`;
+
+        document.getElementById('labBlocksBody').innerHTML = blocksDesc.map((b, idx) => {
+          const badge = b.qualified
+            ? '<span class="tag tag-fresh">충족 (평균 15h+)</span>'
+            : '<span class="tag tag-danger">미달</span>';
+          const deficitHours = Math.max(0, Number((60 - b.totalHours).toFixed(1)));
+          const note = idx < consecutiveQualified
+            ? '연속 기산 포함'
+            : (b.qualified ? '과거 충족 (단절)' : `60h까지 ${deficitHours.toFixed(1)}h 부족`);
+          return `
+            <tr>
+              <td><strong>#${idx + 1}</strong></td>
+              <td>${escapeHtml(b.startStr)} ~ ${escapeHtml(b.endStr)}</td>
+              <td>${b.days}일</td>
+              <td><strong>${b.totalHours.toFixed(1)}h</strong></td>
+              <td>${b.avgWeeklyHours.toFixed(1)}h/주</td>
+              <td>${badge}</td>
+              <td class="card-sub">${escapeHtml(note)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function bindEvents() {
+        document.querySelectorAll('[data-nav]').forEach((btn) => btn.addEventListener('click', () => switchView(btn.dataset.nav)));
+        document.getElementById('btnAddExtraWork')?.addEventListener('click', triggerExtraWorkPopup);
+        document.getElementById('btnAddExtraWorkInline')?.addEventListener('click', triggerExtraWorkPopup);
+        document.getElementById('btnCloseExtraWorkModal')?.addEventListener('click', () => document.getElementById('extraWorkModalBackdrop').classList.remove('open'));
+        document.getElementById('btnCancelExtraWork')?.addEventListener('click', () => document.getElementById('extraWorkModalBackdrop').classList.remove('open'));
+        const extraSearchEl = document.getElementById('extraCenterSearch');
+        const extraDdEl = document.getElementById('extraCenterDropdown');
+        function resolveExtraCenter(rawQuery) {
+          const raw = String(rawQuery || '').trim();
+          if (!raw) return null;
+          const upper = raw.toUpperCase();
+          const stripped = normalizeCodeToken(raw);
+          const parenMatch = raw.match(/\(([^)]+)\)/);
+          const parenCode = parenMatch ? normalizeCodeToken(parenMatch[1]) : '';
+          return state.centers.find((c) => {
+            const cCode = normalizeCodeToken(c.code);
+            return cCode === upper || cCode === stripped || (parenCode && cCode === parenCode) || c.name === raw;
+          }) || null;
+        }
+        function renderExtraCenterDropdown(query = '') {
+          if (!extraDdEl) return;
+          const typeVal = document.getElementById('extraCenterType')?.value || 'ALL';
+          const q = normalizeCodeToken(query).toLowerCase();
+          const qRaw = String(query || '').trim().toLowerCase();
+          const matches = state.centers
+            .filter((c) => (typeVal === 'ALL' ? true : inferCenterType(c) === typeVal))
+            .filter((c) => !q || (c.code || '').toLowerCase().includes(q) || (c.name || '').toLowerCase().includes(qRaw) || (c.region || '').toLowerCase().includes(qRaw))
+            .sort((a, b) => (a.code || '').localeCompare(b.code || '', 'en'))
+            .slice(0, 25);
+          if (!matches.length) {
+            extraDdEl.innerHTML = '<div class="search-option"><span class="card-sub">일치하는 센터가 없습니다.</span></div>';
+          } else {
+            extraDdEl.innerHTML = matches.map((c) => `
+              <button type="button" class="search-option" data-code="${escapeHtml(c.code)}" data-name="${escapeHtml(c.name)}">
+                <span><strong>${escapeHtml(c.code)}</strong> · ${escapeHtml(c.name)}</span>
+                <span class="card-sub">${escapeHtml(c.corp)} / ${escapeHtml(c.temp)}</span>
+              </button>
+            `).join('');
+            extraDdEl.querySelectorAll('.search-option').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const mode = state.settings.centerDisplayMode || 'ko';
+                const picked = state.centers.find((c) => c.code === btn.dataset.code);
+                if (picked) {
+                  document.getElementById('extraCenterType').value = inferCenterType(picked);
+                  extraSearchEl.value = mode === 'en' ? picked.code : `${picked.name} (${picked.code})`;
+                  extraSearchEl.dataset.selectedCode = picked.code;
+                  extraSearchEl.dataset.selectedName = picked.name;
+                }
+                extraDdEl.classList.remove('open');
+                recalcExtraDraft();
+              });
+            });
+          }
+          extraDdEl.classList.add('open');
+        }
+        extraSearchEl?.addEventListener('focus', () => renderExtraCenterDropdown(extraSearchEl.value));
+        extraSearchEl?.addEventListener('input', () => {
+          delete extraSearchEl.dataset.selectedCode;
+          delete extraSearchEl.dataset.selectedName;
+          const matched = resolveExtraCenter(extraSearchEl.value);
+          if (matched) {
+            document.getElementById('extraCenterType').value = inferCenterType(matched);
+            extraSearchEl.dataset.selectedCode = matched.code;
+            extraSearchEl.dataset.selectedName = matched.name;
+          }
+          renderExtraCenterDropdown(extraSearchEl.value);
+          recalcExtraDraft();
+        });
+        document.getElementById('extraCenterType')?.addEventListener('change', () => {
+          if (extraDdEl?.classList.contains('open')) renderExtraCenterDropdown(extraSearchEl?.value || '');
+          recalcExtraDraft();
+        });
+        document.addEventListener('click', (e) => {
+          if (!e.target.closest('#extraCenterSearch') && !e.target.closest('#extraCenterDropdown')) {
+            extraDdEl?.classList.remove('open');
+          }
+        });
+
+        ['extraStartTime', 'extraEndTime', 'extraShift', 'extraCenterSearch', 'extraIncentive', 'extraTransport', 'extraGrossPay'].forEach((id) => {
+          document.getElementById(id)?.addEventListener('input', recalcExtraDraft);
+          document.getElementById(id)?.addEventListener('change', recalcExtraDraft);
+        });
+        document.getElementById('btnDeleteExtraWork')?.addEventListener('click', () => {
+          const dateStr = document.getElementById('extraWorkDate').value;
+          if (!dateStr || editingExtraIndex === null) return;
+          const current = getRecordByDate(dateStr);
+          if (!current || !Array.isArray(current.extraShifts)) return;
+          current.extraShifts.splice(editingExtraIndex, 1);
+          editingExtraIndex = null;
+          upsertRecord(current);
+          renderExtraShiftsBox(current);
+          renderCalendar();
+          document.getElementById('extraWorkModalBackdrop').classList.remove('open');
+          showToast('추가근무가 삭제되었습니다.', 'success');
+        });
+        document.getElementById('btnSaveExtraWork')?.addEventListener('click', () => {
+          const dateStr = document.getElementById('extraWorkDate').value;
+          const rawCenter = document.getElementById('extraCenterSearch').value.trim();
+          if (!dateStr || !rawCenter) { showToast('추가근무 센터를 입력하세요.', 'error'); return; }
+          const existing = getRecordByDate(dateStr);
+          if (!existing) { showToast('먼저 기본 근무를 저장한 뒤 추가근무를 입력하세요.', 'error'); return; }
+          const startTime = document.getElementById('extraStartTime').value || '17:00';
+          const endTime = document.getElementById('extraEndTime').value || '03:00';
+          const shift = document.getElementById('extraShift').value;
+          const rawCenterType = document.getElementById('extraCenterType').value || 'ALL';
+          const matchedCenter = resolveExtraCenter(extraSearchEl.dataset.selectedCode || rawCenter);
+          const centerType = rawCenterType === 'ALL' ? (matchedCenter ? inferCenterType(matchedCenter) : '상온') : rawCenterType;
+          const corp = (matchedCenter && matchedCenter.corp) || (rawCenter.toUpperCase().includes('CLS') || rawCenter.toUpperCase().includes('TW1') ? 'CLS' : 'CFS');
+          const breakHrs = getBreakHours(corp, shift);
+          const actualHours = Number(Math.max(0, calcDurationHours(startTime, endTime) - breakHrs).toFixed(2));
+          const incentive = Math.round(Math.max(0, Number(document.getElementById('extraIncentive').value) || 0) * 10000);
+          const transport = Math.max(0, Number(document.getElementById('extraTransport').value) || 0);
+          const baseGrossInput = Math.max(0, Number(document.getElementById('extraGrossPay').value) || 0);
+          const grossPay = baseGrossInput + incentive + transport;
+          const extraObj = {
+            corp,
+            centerType,
+            centerCode: (matchedCenter && matchedCenter.code) || normalizeCodeToken(rawCenter),
+            centerName: (matchedCenter && matchedCenter.name) || rawCenter.replace(/\s*\([^)]*\)\s*$/, ''),
+            shift,
+            process: document.getElementById('extraProcess').value,
+            startTime,
+            endTime,
+            actualHours,
+            isHoliday: document.getElementById('extraIsHoliday').checked,
+            incentive,
+            transport,
+            grossPay,
+            netPay: Math.max(0, Number(document.getElementById('extraNetPay').value) || 0),
+            detail: document.getElementById('extraDetail').value.trim() || '복수근무',
+            memo: document.getElementById('extraMemo').value.trim()
+          };
+          existing.extraShifts = Array.isArray(existing.extraShifts) ? existing.extraShifts : [];
+          if (editingExtraIndex !== null && existing.extraShifts[editingExtraIndex]) {
+            existing.extraShifts[editingExtraIndex] = extraObj;
+          } else {
+            existing.extraShifts.push(extraObj);
+          }
+          editingExtraIndex = null;
+          upsertRecord(existing);
+          renderExtraShiftsBox(existing);
+          renderCalendar();
+          document.getElementById('extraWorkModalBackdrop').classList.remove('open');
+          showToast('추가근무가 저장되었습니다.', 'success');
+        });
+
+        document.getElementById('btnOpenNewWork').addEventListener('click', () => openWorkModal(`${state.calYear}-${pad2(state.calMonth + 1)}-18`));
+        const calTitleBtn = document.getElementById('calMonthTitle');
+        if (calTitleBtn) calTitleBtn.addEventListener('click', openYearJumpModal);
+        document.getElementById('btnCloseYearJumpModal')?.addEventListener('click', closeYearJumpModal);
+        document.getElementById('btnCancelYearJump')?.addEventListener('click', closeYearJumpModal);
+        document.getElementById('btnConfirmYearJump')?.addEventListener('click', () => {
+          const y = Number(document.getElementById('jumpYearSelect').value);
+          const m = Number(document.getElementById('jumpMonthSelect').value);
+          if (!Number.isNaN(y) && !Number.isNaN(m)) {
+            state.calYear = y;
+            state.calMonth = m;
+            renderCalendar();
+          }
+          closeYearJumpModal();
+        });
+
+        document.getElementById('labQueryDate')?.addEventListener('change', renderLabView);
+        document.getElementById('labCorpFilter')?.addEventListener('change', renderLabView);
+        document.getElementById('btnPrevMonth').addEventListener('click', () => { state.calMonth -= 1; if (state.calMonth < 0) { state.calMonth = 11; state.calYear -= 1; } renderCalendar(); });
+        document.getElementById('btnNextMonth').addEventListener('click', () => { state.calMonth += 1; if (state.calMonth > 11) { state.calMonth = 0; state.calYear += 1; } renderCalendar(); });
+        document.getElementById('btnGoToday').addEventListener('click', () => { const now = new Date(); state.calYear = now.getFullYear(); state.calMonth = now.getMonth(); renderCalendar(); });
+
+        document.querySelectorAll('[data-center-tab]').forEach((btn) => btn.addEventListener('click', () => {
+          state.centerTab = btn.dataset.centerTab;
+          document.querySelectorAll('[data-center-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+          renderCenterStats();
+        }));
+
+        document.getElementById('btnPrevYear').addEventListener('click', () => { state.annualYear -= 1; renderAnnualOverview(); });
+        document.getElementById('btnNextYear').addEventListener('click', () => { state.annualYear += 1; renderAnnualOverview(); });
+        document.getElementById('btnSetPrevYear').addEventListener('click', () => { state.settingsYear -= 1; renderSettingsView(); });
+        document.getElementById('btnSetNextYear').addEventListener('click', () => { state.settingsYear += 1; renderSettingsView(); });
+
+        document.getElementById('btnSaveWages').addEventListener('click', () => {
+          const sy = state.settingsYear;
+          state.wagesYearly[sy] = {
+            cfsFc: Math.max(0, Number(document.getElementById('wageCfsFc').value) || 0),
+            cfsHub: Math.max(0, Number(document.getElementById('wageCfsHub').value) || 0),
+            cls: Math.max(0, Number(document.getElementById('wageCls').value) || 0)
+          };
+          saveWages();
+          showToast(`${sy}년 기준시급이 저장되었습니다.`, 'success');
+        });
+
+
+        const togglePunchEl = document.getElementById('togglePunchInEnabled');
+        const toggleAnnualEl = document.getElementById('toggleAnnualLeaveEnabled');
+        if (togglePunchEl) togglePunchEl.checked = state.settings.punchInEnabled !== false;
+        if (toggleAnnualEl) toggleAnnualEl.checked = state.settings.annualLeaveEnabled !== false;
+        const punchAmtEl = document.getElementById('inputPunchInAmountMan');
+        if (punchAmtEl) {
+          punchAmtEl.value = Number(state.settings.punchInAmountMan ?? 5).toFixed(1);
+          punchAmtEl.addEventListener('blur', () => {
+            const v = Math.max(0, Number(punchAmtEl.value) || 0);
+            punchAmtEl.value = v.toFixed(1);
+          });
+        }
+        ['workIncentive', 'extraIncentive'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.addEventListener('blur', () => {
+            const v = Math.max(0, Number(el.value) || 0);
+            el.value = v.toFixed(1);
+          });
+        });
+        const quitDateEl = document.getElementById('inputLastQuitDate');
+        if (quitDateEl) quitDateEl.value = state.settings.lastQuitDate || '';
+
+        document.getElementById('btnSavePunchIn')?.addEventListener('click', () => {
+          state.settings.punchInEnabled = Boolean(document.getElementById('togglePunchInEnabled')?.checked);
+          const pVal = Math.max(0, Number(document.getElementById('inputPunchInAmountMan')?.value) || 0);
+          state.settings.punchInAmountMan = Number(pVal.toFixed(1));
+          const pInput = document.getElementById('inputPunchInAmountMan');
+          if (pInput) pInput.value = pVal.toFixed(1);
+          saveSettings();
+          renderCalendar();
+          showToast('펀치인 설정이 저장되었습니다.', 'success');
+        });
+        document.getElementById('togglePunchInEnabled')?.addEventListener('change', (e) => {
+          state.settings.punchInEnabled = Boolean(e.target.checked);
+          saveSettings();
+          renderCalendar();
+        });
+        document.getElementById('toggleAnnualLeaveEnabled')?.addEventListener('change', (e) => {
+          state.settings.annualLeaveEnabled = Boolean(e.target.checked);
+          saveSettings();
+          syncAnnualLeaveUiState();
+          renderCalendar();
+        });
+        document.getElementById('btnSaveLastQuitDate')?.addEventListener('click', () => {
+          state.settings.lastQuitDate = document.getElementById('inputLastQuitDate')?.value || '';
+          saveSettings();
+          if (state.view === 'lab') renderLabView();
+          showToast('최근 퇴사일이 저장되었습니다.', 'success');
+        });
+        document.querySelectorAll('[data-lab-break]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const mode = btn.dataset.labBreak === 'nobreak' ? 'nobreak' : 'break';
+            state.settings.labBreakMode = mode;
+            saveSettings();
+            document.getElementById('btnLabBreakYes')?.classList.toggle('active', mode === 'break');
+            document.getElementById('btnLabBreakNo')?.classList.toggle('active', mode === 'nobreak');
+            renderLabView();
+          });
+        });
+
+        document.getElementById('selectAnnualLeaveCorp')?.addEventListener('change', (e) => {
+          state.settings.annualLeaveCorp = (e.target.value === 'CLS') ? 'CLS' : 'CFS';
+          saveSettings();
+          renderCalendar();
+        });
+        document.getElementById('btnSaveLeaveDay').addEventListener('click', () => {
+          const raw = document.getElementById('inputAnnualLeaveDay').value;
+          const dayVal = raw ? Math.min(31, Math.max(1, Number(raw))) : 0;
+          state.settings.annualLeaveDay = dayVal;
+          saveSettings(); renderCalendar();
+          showToast(dayVal ? `매월 ${dayVal}일이 만근연차수당 기준일로 저장되었습니다.` : '만근연차수당 기준일이 해제되었습니다.', 'success');
+        });
+
+        document.querySelectorAll('[data-display-mode]').forEach((btn) => btn.addEventListener('click', () => {
+          state.settings.centerDisplayMode = btn.dataset.displayMode;
+          saveSettings(); renderSettingsView(); renderCalendar();
+          showToast('캘린더 센터 표시 방식이 변경되었습니다.', 'success');
+        }));
+
+        const btnCopyGas = document.getElementById('btnCopyGasCode');
+        if (btnCopyGas) {
+          btnCopyGas.addEventListener('click', async () => {
+            try { await navigator.clipboard.writeText(document.getElementById('gasScriptCodeBlock')?.textContent || ''); showToast('Apps Script 코드가 복사되었습니다.', 'success'); }
+            catch (err) { showToast('클립보드 복사에 실패했습니다.', 'error'); }
+          });
+        }
+
+        document.getElementById('btnCloseWorkModal').addEventListener('click', closeWorkModal);
+        document.getElementById('btnCancelWork').addEventListener('click', closeWorkModal);
+        document.getElementById('workDate').addEventListener('change', (e) => { if (e.target.value) loadDateIntoWorkForm(e.target.value); });
+        document.getElementById('btnWorkDatePrev').addEventListener('click', () => { const rawD = document.getElementById('workDate').value || toDateStr(new Date()); const cur = parseDateStr(rawD); cur.setDate(cur.getDate() - 1); const nextStr = toDateStr(cur); document.getElementById('workDate').value = nextStr; loadDateIntoWorkForm(nextStr); });
+        document.getElementById('btnWorkDateNext').addEventListener('click', () => { const rawD = document.getElementById('workDate').value || toDateStr(new Date()); const cur = parseDateStr(rawD); cur.setDate(cur.getDate() + 1); const nextStr = toDateStr(cur); document.getElementById('workDate').value = nextStr; loadDateIntoWorkForm(nextStr); });
+
+        document.getElementById('btnCenterUiAll').addEventListener('click', () => { setCenterInputMode('all'); applyDefaultTimesForSelection(); calculateWorkDraft(); });
+        document.getElementById('btnCenterUiScoped').addEventListener('click', () => { setCenterInputMode('scoped'); applyDefaultTimesForSelection(); calculateWorkDraft(); });
+
+        const searchInput = document.getElementById('workCenterSearch');
+        document.getElementById('workCenterScopedSelect').addEventListener('change', (e) => {
+          const code = e.target.value;
+          const picked = state.centers.find((c) => c.code === code);
+          if (picked) {
+            const mode = state.settings.centerDisplayMode || 'ko';
+            searchInput.value = mode === 'en' ? picked.code : `${picked.name} (${picked.code})`;
+            searchInput.dataset.selectedCode = picked.code;
+            searchInput.dataset.selectedName = picked.name;
+            applyArcProcessIfNeeded(picked);
+          } else {
+            searchInput.value = ''; searchInput.dataset.selectedCode = ''; searchInput.dataset.selectedName = '';
+          }
+          renderRecentCentersQuickButtons(document.getElementById('workDate').value);
+          applyDefaultTimesForSelection(); calculateWorkDraft();
+        });
+
+        ['workCenterType', 'workShift', 'workProcess'].forEach((id) => {
+          document.getElementById(id).addEventListener('change', () => {
+            if (id === 'workCenterType') {
+              const typeVal = document.getElementById('workCenterType').value;
+              const selCenter = state.centers.find((c) => c.code === searchInput.dataset.selectedCode);
+              if (typeVal === '상온반품') document.getElementById('workProcess').value = 'AR';
+              if (typeVal !== 'ALL' && selCenter && inferCenterType(selCenter) !== typeVal) {
+                searchInput.value = ''; searchInput.dataset.selectedCode = ''; searchInput.dataset.selectedName = '';
+              }
+              if (state.centerInputMode === 'scoped') populateScopedCenterSelect(searchInput.dataset.selectedCode || '');
+            }
+            applyDefaultTimesForSelection(); calculateWorkDraft();
+          });
+        });
+
+        function findMatchingCenter(rawQuery) {
+          const q = String(rawQuery || '').trim().toLowerCase();
+          if (!q) return null;
+          let found = state.centers.find((c) => (c.code && c.code.toLowerCase() === q) || (c.name && c.name.toLowerCase() === q));
+          if (found) return found;
+          const parenMatch = q.match(/\(([^)]+)\)/);
+          if (parenMatch) {
+            const inside = parenMatch[1].trim().toLowerCase();
+            found = state.centers.find((c) => (c.code && c.code.toLowerCase() === inside) || (c.name && c.name.toLowerCase() === inside));
+            if (found) return found;
+          }
+          const matches = getFilteredCenters(rawQuery);
+          return matches.length === 1 ? matches[0] : null;
+        }
+
+        searchInput.addEventListener('focus', () => renderCenterDropdown(searchInput.value));
+        searchInput.addEventListener('input', () => {
+          const matched = findMatchingCenter(searchInput.value);
+          if (matched) {
+            searchInput.dataset.selectedCode = matched.code; searchInput.dataset.selectedName = matched.name;
+            const typeSel = document.getElementById('workCenterType');
+            const inferred = inferCenterType(matched);
+            if (typeSel.value !== 'ALL' && inferred !== '미지정' && typeSel.value !== inferred) typeSel.value = inferred;
+            applyArcProcessIfNeeded(matched);
+            populateScopedCenterSelect(matched.code);
+            applyDefaultTimesForSelection();
+          } else {
+            searchInput.dataset.selectedCode = ''; searchInput.dataset.selectedName = '';
+          }
+          renderCenterDropdown(searchInput.value); calculateWorkDraft();
+        });
+        document.addEventListener('click', (e) => { if (!e.target.closest('#workCenterSearch') && !e.target.closest('#centerSearchDropdown')) document.getElementById('centerSearchDropdown').classList.remove('open'); });
+
+        document.getElementById('workStartTime').addEventListener('click', () => {
+          const el = document.getElementById('workStartTime');
+          if (!el.readOnly) return;
+          openConfirm('조출 / 지각 확인', '조출혹은 지각이세요?', (yes) => {
+            if (yes) { el.readOnly = false; state.isEarlyStart = true; state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false; el.focus(); calculateWorkDraft(); }
+          });
+        });
+
+        document.getElementById('workEndTime').addEventListener('click', () => {
+          const el = document.getElementById('workEndTime');
+          if (!el.readOnly) return;
+          openConfirm('연장 / 조퇴 확인', '연장혹은 조퇴세요?', (yes) => {
+            if (yes) { el.readOnly = false; state.isOvertime = true; state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false; el.focus(); calculateWorkDraft(); }
+          });
+        });
+
+        document.getElementById('workIsSixthSpecial')?.addEventListener('change', (e) => {
+          e.target.dataset.manualOverride = '1';
+          if (e.target.checked) {
+            const hCb = document.getElementById('workIsHoliday');
+            if (hCb) hCb.checked = false;
+          }
+          state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false; calculateWorkDraft();
+        });
+        ['workStartTime', 'workEndTime', 'workIsHoliday', 'workIncentive', 'workTransport'].forEach((id) => {
+          document.getElementById(id).addEventListener('change', () => { state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false; calculateWorkDraft(); });
+          document.getElementById(id).addEventListener('input', () => { state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false; calculateWorkDraft(); });
+        });
+
+        document.getElementById('workGrossPay').addEventListener('input', () => {
+          state.grossPayManuallyEdited = true;
+          const gross = Math.max(0, Number(document.getElementById('workGrossPay').value) || 0);
+          const transport = Math.max(0, Number(document.getElementById('workTransport').value) || 0);
+          if (!state.netPayManuallyEdited) {
+            const dateStr = document.getElementById('workDate').value || '2026-12-18';
+            const code = searchInput.dataset.selectedCode || '';
+            const cObj = state.centers.find((c) => c.code === code);
+            document.getElementById('workNetPay').value = estimateNetForSingleShift(dateStr, cObj ? cObj.corp : 'CFS', gross, transport);
+          }
+          document.getElementById('netPayLabel').textContent = state.netPayManuallyEdited ? '세후액 (사용자 수정됨, 원)' : '예상 세후액 (자동계산, 원)';
+        });
+
+        document.getElementById('workWeeklyHolidayOverride')?.addEventListener('input', () => { state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false; calculateWorkDraft(); });
         document.getElementById('workNetPay').addEventListener('input', () => {
           state.netPayManuallyEdited = true;
+          document.getElementById('netPayLabel').textContent = '세후액 (사용자 수정됨, 원)';
         });
 
         document.getElementById('btnSaveWork').addEventListener('click', () => {
           const dateStr = document.getElementById('workDate').value;
           if (!dateStr) { showToast('근무일을 선택하세요.', 'error'); return; }
-          const draft = calculateWorkDraft();
-          const selCode = resolveSelectedCodeFromForm();
-          const matched = state.centers.find((c) => c.code && c.code.toUpperCase() === selCode);
-          const rawName = (searchInput.dataset.selectedName || searchInput.value || selCode || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
-          const corp = (matched && matched.corp) || (document.getElementById('workCenterType').value.startsWith('CLS') ? 'CLS' : 'CFS');
-          const existing = getRecordByDate(dateStr);
+          const rawCenterVal = searchInput.value.trim();
+          let code = searchInput.dataset.selectedCode || '';
+          let name = searchInput.dataset.selectedName || '';
+          let centerObj = state.centers.find((c) => c.code === code);
+          if (!centerObj && rawCenterVal) {
+            const matched = findMatchingCenter(rawCenterVal);
+            if (matched) { centerObj = matched; code = matched.code; name = matched.name; }
+          }
+          if (!centerObj && !code && !name) { showToast('근무센터를 검색/선택하거나 [센터추가수정]으로 등록하세요.', 'error'); return; }
+          if (!code) code = rawCenterVal.toUpperCase();
+          if (!name) name = rawCenterVal;
+
+          const calc = calculateWorkDraft();
+          const corp = centerObj ? centerObj.corp : (document.getElementById('workCenterType').value.startsWith('CLS') ? 'CLS' : 'CFS');
+          const rawCenterType = document.getElementById('workCenterType').value;
+          const centerType = rawCenterType === 'ALL' ? (centerObj ? inferCenterType(centerObj) : '상온') : rawCenterType;
+          const existingRec = getRecordByDate(dateStr);
           const record = {
-            date: dateStr,
-            corp,
-            centerType: document.getElementById('workCenterType').value,
-            centerCode: (matched && matched.code) || selCode || normalizeCodeToken(rawName),
-            centerName: (matched && matched.name) || rawName || selCode,
+            date: dateStr, corp, centerType, centerCode: code, centerName: name,
             shift: document.getElementById('workShift').value,
             process: document.getElementById('workProcess').value,
             detail: document.getElementById('workDetail').value.trim(),
-            baseStartTime: state.baseStartTime,
-            baseEndTime: state.baseEndTime,
-            startTime: document.getElementById('workStartTime').value,
-            endTime: document.getElementById('workEndTime').value,
-            actualHours: draft.actualHours,
-            isEarlyStart: state.isEarlyStart,
-            isLateStart: state.isLateStart,
-            isOvertime: state.isOvertime,
-            isEarlyLeave: state.isEarlyLeave,
+            baseStartTime: state.baseStartTime, baseEndTime: state.baseEndTime,
+            startTime: document.getElementById('workStartTime').value, endTime: document.getElementById('workEndTime').value,
+            isEarlyStart: state.isEarlyStart, isLateStart: state.isLateStart, isOvertime: state.isOvertime, isEarlyLeave: state.isEarlyLeave,
+            baseHours: calc.baseHours, actualHours: calc.actualHours,
             isHoliday: document.getElementById('workIsHoliday').checked,
-            incentive: Math.round((Number(document.getElementById('workIncentive').value) || 0) * 10000),
-            transport: Number(document.getElementById('workTransport').value) || 0,
-            grossPay: Number(document.getElementById('workGrossPay').value) || 0,
-            grossPayManual: state.grossPayManuallyEdited,
-            netPay: Number(document.getElementById('workNetPay').value) || 0,
-            netPayManual: state.netPayManuallyEdited,
-            memo: document.getElementById('workMemo').value.trim(),
-            wageStatus: draft.wageStatus,
-            extraShifts: (existing && Array.isArray(existing.extraShifts)) ? existing.extraShifts : []
+            incentive: Math.round(Math.max(0, Number(document.getElementById('workIncentive').value) || 0) * 10000),
+            punchInPay: (state.settings.punchInEnabled !== false && getMonthlyWorkDatesMap(getAllRecords()).has(dateStr)) ? Math.round((Number(state.settings.punchInAmountMan) || 0) * 10000) : 0,
+            transport: Math.max(0, Number(document.getElementById('workTransport').value) || 0),
+            basePay: calc.basePay, extraPay: calc.extraPay, deductionPay: calc.deductionPay || 0, weeklyHolidayAllowance: calc.weeklyHolidayAllowance,
+            isSixthSpecial: Boolean(document.getElementById('workIsSixthSpecial')?.checked),
+            grossPay: Math.max(0, Number(document.getElementById('workGrossPay').value) || 0),
+            netPay: Math.max(0, Number(document.getElementById('workNetPay').value) || 0),
+            grossPayManual: state.grossPayManuallyEdited, netPayManual: state.netPayManuallyEdited,
+            wageStatus: state.grossPayManuallyEdited ? 'MANUAL_CONFIRMED' : calc.wageStatus, memo: document.getElementById('workMemo').value.trim(),
+            extraShifts: (existingRec && Array.isArray(existingRec.extraShifts)) ? existingRec.extraShifts : []
           };
           upsertRecord(record);
-          recalculateWeeklyHolidayAcrossMonths(getYYMM(dateStr));
-          closeWorkModal();
-          renderCalendar();
-          showToast('근무가 저장되었습니다.', 'success');
+          const yymm = getYYMM(dateStr);
+          recalculateWeeklyHolidayAcrossMonths(yymm);
+          const savedRec = getRecordByDate(dateStr) || record;
+          savedRec.weeklyHolidayAccrualMonth = getWeeklyHolidayAccrualMonth(savedRec);
+          upsertRecord(savedRec);
+          const dtObj = parseDateStr(dateStr);
+          state.calYear = dtObj.getFullYear(); state.calMonth = dtObj.getMonth();
+          closeWorkModal(); renderCalendar();
+          if (state.view === 'centers') renderCenterStats();
+          if (state.view === 'annual') renderAnnualOverview();
+          showToast(`${dateStr} 근무가 저장되었습니다.`, 'success');
         });
 
         document.getElementById('btnDeleteRecord').addEventListener('click', () => {
           const dateStr = document.getElementById('workDate').value;
           if (!dateStr) return;
-          openConfirm('기록 삭제', `${dateStr} 근무 기록을 삭제하시겠습니까?`, (yes) => {
+          openConfirm('기록 삭제 확인', `${dateStr} 근무 기록을 삭제하시겠습니까?`, (yes) => {
             if (!yes) return;
             deleteRecordByDate(dateStr);
             recalculateWeeklyHolidayAcrossMonths(getYYMM(dateStr));
-            closeWorkModal();
-            renderCalendar();
-            showToast('근무 기록이 삭제되었습니다.', 'success');
+            closeWorkModal(); renderCalendar();
+            if (state.view === 'centers') renderCenterStats();
+            if (state.view === 'annual') renderAnnualOverview();
+            showToast(`${dateStr} 근무 기록이 삭제되었습니다.`, 'success');
+          });
+        });
+
+        const ceExistingSelect = document.getElementById('ceExistingSelect');
+        const btnDeleteCenter = document.getElementById('btnDeleteCenter');
+        let editingCenterOriginalCode = '';
+        function populateCenterEditorDropdown(selectedCode = '') {
+          const sorted = [...state.centers].sort((a, b) => (a.code || '').localeCompare(b.code || '', 'en'));
+          ceExistingSelect.innerHTML = '<option value="">-- 새 센터 추가 --</option>' + sorted.map((c) => `<option value="${escapeHtml(c.code)}">[${escapeHtml(c.corp)}] ${escapeHtml(c.code)} · ${escapeHtml(c.name)}</option>`).join('');
+          ceExistingSelect.value = selectedCode || '';
+        }
+        function fillCenterEditorForm(centerObj) {
+          if (centerObj) {
+            editingCenterOriginalCode = centerObj.code || '';
+            document.getElementById('ceCorp').value = centerObj.corp || 'CFS';
+            document.getElementById('ceRegion').value = centerObj.region || '';
+            document.getElementById('ceName').value = centerObj.name || '';
+            document.getElementById('ceCode').value = centerObj.code || '';
+            document.getElementById('ceTemp').value = inferCenterType(centerObj);
+            btnDeleteCenter.style.display = 'inline-flex';
+          } else {
+            editingCenterOriginalCode = '';
+            document.getElementById('ceCorp').value = 'CFS'; document.getElementById('ceRegion').value = ''; document.getElementById('ceName').value = ''; document.getElementById('ceCode').value = ''; document.getElementById('ceTemp').value = '상온';
+            btnDeleteCenter.style.display = 'none';
+          }
+        }
+        document.getElementById('btnOpenCenterModal').addEventListener('click', () => {
+          const currentCode = searchInput.dataset.selectedCode || '';
+          const matched = state.centers.find((c) => c.code === currentCode);
+          populateCenterEditorDropdown(matched ? matched.code : ''); fillCenterEditorForm(matched || null);
+          document.getElementById('centerModalBackdrop').classList.add('open');
+        });
+        ceExistingSelect.addEventListener('change', (e) => { fillCenterEditorForm(state.centers.find((c) => c.code === e.target.value) || null); });
+        document.getElementById('btnNewCenterMode').addEventListener('click', () => { populateCenterEditorDropdown(''); fillCenterEditorForm(null); });
+        document.getElementById('btnCloseCenterModal').addEventListener('click', () => document.getElementById('centerModalBackdrop').classList.remove('open'));
+        document.getElementById('btnCancelCenterModal').addEventListener('click', () => document.getElementById('centerModalBackdrop').classList.remove('open'));
+        document.getElementById('btnSaveCenter').addEventListener('click', () => {
+          const corp = document.getElementById('ceCorp').value;
+          const region = document.getElementById('ceRegion').value.trim() || '기타';
+          const name = document.getElementById('ceName').value.trim();
+          const code = document.getElementById('ceCode').value.trim().toUpperCase();
+          const temp = document.getElementById('ceTemp').value;
+          if (!name || !code) { showToast('센터명과 센터코드를 입력하세요.', 'error'); return; }
+          const newCenter = { corp, region, name, code, temp };
+          const targetIdx = editingCenterOriginalCode ? state.centers.findIndex((c) => c.code === editingCenterOriginalCode) : state.centers.findIndex((c) => c.code === code);
+          if (targetIdx >= 0) state.centers[targetIdx] = newCenter; else state.centers.push(newCenter);
+          saveCenters();
+          document.getElementById('centerModalBackdrop').classList.remove('open');
+          searchInput.value = `${name} (${code})`; searchInput.dataset.selectedCode = code; searchInput.dataset.selectedName = name;
+          document.getElementById('workCenterType').value = temp;
+          if (state.centerInputMode === 'scoped') populateScopedCenterSelect(code);
+          renderCenterDropdown(code); calculateWorkDraft();
+          showToast(targetIdx >= 0 ? `센터(${code})가 수정되었습니다.` : `센터(${code})가 추가되었습니다.`, 'success');
+        });
+        btnDeleteCenter.addEventListener('click', () => {
+          const codeToDelete = editingCenterOriginalCode || document.getElementById('ceCode').value.trim().toUpperCase();
+          if (!codeToDelete) return;
+          openConfirm('센터 삭제 확인', `센터(${codeToDelete})를 목록에서 삭제하시겠습니까?`, (yes) => {
+            if (!yes) return;
+            state.centers = state.centers.filter((c) => c.code !== codeToDelete);
+            saveCenters();
+            if ((searchInput.dataset.selectedCode || '').toUpperCase() === codeToDelete) { searchInput.value = ''; searchInput.dataset.selectedCode = ''; searchInput.dataset.selectedName = ''; }
+            populateCenterEditorDropdown(''); fillCenterEditorForm(null);
+            document.getElementById('centerModalBackdrop').classList.remove('open');
+            if (state.centerInputMode === 'scoped') populateScopedCenterSelect('');
+            calculateWorkDraft();
+            showToast(`센터(${codeToDelete})가 삭제되었습니다.`, 'success');
           });
         });
 
         document.getElementById('btnConfirmYes').addEventListener('click', () => closeConfirm(true));
         document.getElementById('btnConfirmNo').addEventListener('click', () => closeConfirm(false));
 
-        document.getElementById('btnGoogleLogin').addEventListener('click', () => {
-          if (state.settings.googleUser && state.settings.googleUser.email) {
-            state.settings.googleUser = null;
-            saveSettings();
-            renderGoogleBadge();
-            showToast('로그아웃되었습니다.', 'success');
-            return;
+        const googleModal = document.getElementById('googleModalBackdrop');
+        function openGoogleModal() {
+          const body = document.getElementById('googleModalBody');
+          const user = state.settings.googleUser;
+          const syncMeta = GasBridge.getSyncMeta();
+          const clientId = GoogleAuthBridge.getClientId();
+          const isGas = GasBridge.isGasWebApp();
+          if (user) {
+            body.innerHTML = `
+              <div class="calc-panel" style="margin-top:0;">
+                <div class="calc-row"><span>연결된 계정</span><strong>${escapeHtml(user.name)}</strong></div>
+                <div class="calc-row"><span>이메일</span><span>${escapeHtml(user.email)}</span></div>
+                <div class="calc-row"><span>연결 방식</span><span>${escapeHtml(user.provider || (isGas ? 'GAS 세션' : '로컬/수동'))}</span></div>
+              </div>
+              <div style="display:flex; gap:8px; justify-content:flex-end;">
+                <button type="button" class="btn btn-danger" id="btnGoogleSignOut">로그아웃</button>
+                <button type="button" class="btn btn-primary" id="btnGoogleDone">확인</button>
+              </div>
+            `;
+            document.getElementById('btnGoogleSignOut').addEventListener('click', () => {
+              state.settings.googleUser = null; saveSettings();
+              if (syncMeta.email) GasBridge.saveSyncMeta({ email: '' });
+              renderGoogleBadge(); renderSettingsView(); googleModal.classList.remove('open');
+              showToast('구글 로그아웃 되었습니다.', 'success');
+            });
+            document.getElementById('btnGoogleDone').addEventListener('click', () => googleModal.classList.remove('open'));
+          } else {
+            body.innerHTML = `
+              <p class="card-sub" style="margin-bottom:10px;">${isGas ? 'Google Apps Script 웹 앱 세션이 감지되었습니다. 계정 정보를 동기화하거나 Google 로그인을 진행할 수 있습니다.' : 'Google 계정으로 로그인하거나 이메일을 직접 입력해 연결할 수 있습니다.'}</p>
+              ${isGas ? `<div style="margin-bottom:10px;"><button type="button" class="btn btn-secondary" style="width:100%;" id="btnGasSessionSync">GAS 접속 계정 자동 연결</button></div>` : ''}
+              <div style="margin-bottom:12px;">
+                <button type="button" class="btn btn-primary" style="width:100%;" id="btnGisPopupLogin">Google 계정으로 로그인 (팝업)</button>
+                <div class="card-sub" style="margin-top:4px;">${clientId ? 'OAuth Client ID 설정됨' : 'OAuth Client ID 미설정 (아래 수동 입력 가능)'}</div>
+              </div>
+              <div class="form-group"><label class="form-label" for="gInputName">이름</label><input type="text" id="gInputName" class="form-control" placeholder="예: 홍길동" /></div>
+              <div class="form-group"><label class="form-label" for="gInputEmail">Google 이메일</label><input type="email" id="gInputEmail" class="form-control" placeholder="example@gmail.com" /></div>
+              <div class="form-group"><label class="form-label" for="gInputClientId">Google OAuth Client ID (선택)</label><input type="text" id="gInputClientId" class="form-control" value="${escapeHtml(clientId)}" placeholder="xxxx.apps.googleusercontent.com" /></div>
+              <div style="display:flex; gap:8px; justify-content:flex-end;">
+                <button type="button" class="btn btn-secondary" id="btnGoogleCancel">취소</button>
+                <button type="button" class="btn btn-primary" id="btnGoogleSubmit">수동 연결</button>
+              </div>
+            `;
+            const btnGasSync = document.getElementById('btnGasSessionSync');
+            if (btnGasSync) {
+              btnGasSync.addEventListener('click', async () => {
+                const res = await GasBridge.syncSessionInfo(state.settings.sheetUrl);
+                if (res.ok && res.meta && res.meta.email) {
+                  state.settings.googleUser = { name: res.meta.email.split('@')[0] || 'GAS 사용자', email: res.meta.email, provider: 'gas-session' };
+                  saveSettings(); renderGoogleBadge(); renderSettingsView(); googleModal.classList.remove('open');
+                  showToast(`GAS 계정(${res.meta.email})이 연결되었습니다.`, 'success');
+                } else showToast(res.error || 'GAS 계정 정보를 가져오지 못했습니다.', 'error');
+              });
+            }
+            document.getElementById('btnGisPopupLogin').addEventListener('click', async () => {
+              const cidInput = (document.getElementById('gInputClientId').value || '').trim();
+              if (cidInput) { state.settings.googleClientId = cidInput; saveSettings(); }
+              try {
+                const res = await GoogleAuthBridge.signInWithGoogle(cidInput);
+                if (res && res.ok && res.user) {
+                  state.settings.googleUser = res.user; saveSettings();
+                  GasBridge.saveSyncMeta({ email: res.user.email });
+                  renderGoogleBadge(); renderSettingsView(); googleModal.classList.remove('open');
+                  showToast(`${res.user.email}로 로그인되었습니다.`, 'success');
+                } else showToast((res && res.error) || 'Google 로그인에 실패했습니다.', 'error');
+              } catch (err) { showToast(err.message || 'Google 로그인 중 오류가 발생했습니다.', 'error'); }
+            });
+            document.getElementById('btnGoogleCancel').addEventListener('click', () => googleModal.classList.remove('open'));
+            document.getElementById('btnGoogleSubmit').addEventListener('click', () => {
+              const email = document.getElementById('gInputEmail').value.trim();
+              const name = document.getElementById('gInputName').value.trim() || (email ? email.split('@')[0] : 'Google 사용자');
+              const cidInput = (document.getElementById('gInputClientId').value || '').trim();
+              if (!email || !email.includes('@')) { showToast('올바른 이메일 주소를 입력하세요.', 'error'); return; }
+              state.settings.googleClientId = cidInput; state.settings.googleUser = { name, email, provider: 'manual' };
+              saveSettings(); GasBridge.saveSyncMeta({ email });
+              renderGoogleBadge(); renderSettingsView(); googleModal.classList.remove('open');
+              showToast(`${email}로 연결되었습니다.`, 'success');
+            });
           }
-          document.getElementById('googleModalBody').innerHTML = `
-            <p class="card-sub" style="margin-bottom:10px;">Google 계정으로 로그인하거나 이메일을 직접 입력해 동기화 메타를 연결하세요.</p>
-            <div class="form-group">
-              <label class="form-label" for="manualGoogleEmail">구글 이메일</label>
-              <input type="email" id="manualGoogleEmail" class="form-control" placeholder="example@gmail.com" />
-            </div>
-            <div style="display:flex; gap:8px; justify-content:flex-end;">
-              <button type="button" class="btn btn-primary btn-sm" id="btnConfirmManualGoogle">연결</button>
-            </div>
-          `;
-          document.getElementById('googleModalBackdrop').classList.add('open');
-          document.getElementById('btnConfirmManualGoogle')?.addEventListener('click', () => {
-            const email = (document.getElementById('manualGoogleEmail')?.value || '').trim();
-            if (!email) { showToast('이메일을 입력하세요.', 'error'); return; }
-            state.settings.googleUser = { name: email.split('@')[0], email };
-            GasBridge.saveSyncMeta({ email });
-            saveSettings();
-            renderGoogleBadge();
-            renderSettingsView();
-            document.getElementById('googleModalBackdrop').classList.remove('open');
-            showToast('구글 계정이 연결되었습니다.', 'success');
-          });
-        });
-        document.getElementById('btnCloseGoogleModal').addEventListener('click', () => {
-          document.getElementById('googleModalBackdrop').classList.remove('open');
-        });
+          googleModal.classList.add('open');
+        }
+        document.getElementById('btnGoogleLogin').addEventListener('click', openGoogleModal);
+        document.getElementById('btnCloseGoogleModal').addEventListener('click', () => googleModal.classList.remove('open'));
 
         document.getElementById('btnExportSheet').addEventListener('click', async () => {
-          const url = (document.getElementById('inputSheetUrl').value || '').trim();
-          state.settings.sheetUrl = url;
-          saveSettings();
+          const url = document.getElementById('inputSheetUrl').value.trim();
+          state.settings.sheetUrl = url; saveSettings();
           const res = await GasBridge.exportToSheet(url);
-          if (!res.ok && res.code === 'CONFLICT') {
-            openConflictModal(GasBridge.getSyncMeta().dataVersion, res.serverVersion, res.error);
-            renderSettingsView();
-            return;
-          }
-          if (!res.ok) { showToast(res.error || '내보내기 실패', 'error'); renderSettingsView(); return; }
           renderSettingsView();
-          showToast(`시트 내보내기 완료 (v${res.meta.dataVersion})`, 'success');
+          if (res.ok) showToast(`시트 내보내기 완료 (v${res.meta.dataVersion})`, 'success');
+          else if (res.code === 'CONFLICT') openConflictModal(GasBridge.getSyncMeta().dataVersion, res.serverVersion || 2, res.error);
+          else showToast(res.error || '시트 내보내기 실패', 'error');
         });
 
         document.getElementById('btnImportSheet').addEventListener('click', async () => {
-          const url = (document.getElementById('inputSheetUrl').value || '').trim();
-          state.settings.sheetUrl = url;
-          saveSettings();
+          const url = document.getElementById('inputSheetUrl').value.trim();
+          state.settings.sheetUrl = url; saveSettings();
           const res = await GasBridge.importFromSheet(url);
-          if (!res.ok) { showToast(res.error || '불러오기 실패', 'error'); renderSettingsView(); return; }
-          loadAllStorage();
-          renderCalendar();
-          renderSettingsView();
-          showToast(`시트 불러오기 완료 (v${res.meta.dataVersion})`, 'success');
+          if (res.ok) {
+            loadAllStorage(); renderGoogleBadge(); renderSettingsView(); renderCalendar();
+            if (state.view === 'centers') renderCenterStats();
+            if (state.view === 'annual') renderAnnualOverview();
+            showToast(`시트 불러오기 완료 (v${res.meta.dataVersion})`, 'success');
+          } else { renderSettingsView(); showToast(res.error || '시트 불러오기 실패', 'error'); }
         });
 
         document.getElementById('btnTestConflict').addEventListener('click', async () => {
-          const url = (document.getElementById('inputSheetUrl').value || '').trim() || 'https://script.google.com/macros/s/preview/exec';
+          const url = document.getElementById('inputSheetUrl').value.trim() || 'https://script.google.com/macros/s/preview/exec';
+          state.settings.sheetUrl = url; saveSettings();
           const res = await GasBridge.exportToSheet(url, { simulateConflict: true });
-          if (!res.ok && res.code === 'CONFLICT') {
-            openConflictModal(GasBridge.getSyncMeta().dataVersion, res.serverVersion, res.error);
-            renderSettingsView();
-          }
+          renderSettingsView();
+          if (res.code === 'CONFLICT') openConflictModal(GasBridge.getSyncMeta().dataVersion, res.serverVersion || 2, res.error);
+          else showToast(res.error || '충돌 시뮬레이션이 실행되지 않았습니다.', 'error');
         });
 
         document.getElementById('btnCloseConflictModal').addEventListener('click', closeConflictModal);
         document.getElementById('btnConflictCancel').addEventListener('click', closeConflictModal);
         document.getElementById('btnConflictPull').addEventListener('click', async () => {
           closeConflictModal();
-          const url = (document.getElementById('inputSheetUrl').value || '').trim();
+          const url = document.getElementById('inputSheetUrl').value.trim();
           const res = await GasBridge.importFromSheet(url);
-          if (res.ok) { loadAllStorage(); renderCalendar(); renderSettingsView(); showToast('최신 시트를 불러왔습니다.', 'success'); }
+          if (res.ok) { loadAllStorage(); renderGoogleBadge(); renderSettingsView(); renderCalendar(); showToast(`최신 시트(v${res.meta.dataVersion})를 불러왔습니다.`, 'success'); }
+          else showToast(res.error || '시트 불러오기 실패', 'error');
         });
         document.getElementById('btnConflictForce').addEventListener('click', async () => {
           closeConflictModal();
-          const url = (document.getElementById('inputSheetUrl').value || '').trim();
+          const url = document.getElementById('inputSheetUrl').value.trim();
           const res = await GasBridge.exportToSheet(url, { forceOverwrite: true });
-          if (res.ok) { renderSettingsView(); showToast('로컬 데이터로 강제 덮어쓰기 완료', 'success'); }
+          renderSettingsView();
+          if (res.ok) showToast(`로컬 데이터로 강제 덮어쓰기 완료 (v${res.meta.dataVersion})`, 'success');
+          else showToast(res.error || '강제 덮어쓰기 실패', 'error');
         });
+
+        function buildBackupPayload() {
+          const records = {};
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(RECORD_PREFIX)) records[k] = JSON.parse(localStorage.getItem(k) || '[]');
+          }
+          return {
+            app: 'CouWork',
+            version: APP_VERSION,
+            exportedAt: new Date().toISOString(),
+            centers: state.centers,
+            settings: state.settings,
+            wagesYearly: state.wagesYearly,
+            wageRulesYearly: state.wageRulesYearly,
+            records
+          };
+        }
+
+        function applyBackupPayload(data) {
+          if (!data || typeof data !== 'object' || !data.records) {
+            showToast('올바르지 않은 백업 데이터입니다.', 'error');
+            return;
+          }
+          if (Array.isArray(data.centers)) { state.centers = data.centers; saveCenters(); }
+          if (data.settings && typeof data.settings === 'object') { state.settings = { ...state.settings, ...data.settings }; saveSettings(); }
+          if (data.wagesYearly && typeof data.wagesYearly === 'object') { state.wagesYearly = data.wagesYearly; saveWages(); }
+          if (data.wageRulesYearly && typeof data.wageRulesYearly === 'object') { state.wageRulesYearly = data.wageRulesYearly; saveWageRulesYearly(); }
+          Object.entries(data.records).forEach(([k, v]) => {
+            if (k.startsWith(RECORD_PREFIX)) localStorage.setItem(k, JSON.stringify(v));
+          });
+          renderGoogleBadge(); renderSettingsView(); renderCalendar();
+          showToast('백업 데이터를 불러왔습니다.', 'success');
+        }
 
         document.getElementById('btnBackupDownload').addEventListener('click', () => {
-          const payload = { version: APP_VERSION, exportedAt: new Date().toISOString(), partitions: GasBridge.collectAllPartitions() };
+          const payload = buildBackupPayload();
           const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(blob);
-          a.download = `couwork_v${APP_VERSION}_backup_${toDateStr(new Date())}.json`;
-          a.click();
-          showToast('백업 JSON 파일이 저장되었습니다.', 'success');
+          const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `couwork_backup_${toDateStr(new Date())}.json`; a.click(); URL.revokeObjectURL(a.href);
+          showToast('JSON 백업 파일이 다운로드되었습니다.', 'success');
         });
 
-        const fileInput = document.getElementById('inputBackupFile');
-        document.getElementById('btnBackupUploadTrigger').addEventListener('click', () => fileInput.click());
-        fileInput.addEventListener('change', (e) => {
+        document.getElementById('btnBackupCopyText').addEventListener('click', async () => {
+          const text = JSON.stringify(buildBackupPayload());
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(text);
+              showToast('백업 데이터가 클립보드에 복사되었습니다. 다른 브라우저에 붙여넣으세요.', 'success');
+              return;
+            }
+          } catch (err) {}
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('백업 데이터가 복사되었습니다. 다른 브라우저에 붙여넣으세요.', 'success');
+        });
+
+        const importTextModal = document.getElementById('importTextModalBackdrop');
+        const importTextArea = document.getElementById('importTextArea');
+        document.getElementById('btnBackupPasteText').addEventListener('click', async () => {
+          importTextArea.value = '';
+          try {
+            if (navigator.clipboard && navigator.clipboard.readText) {
+              const clip = await navigator.clipboard.readText();
+              if (clip && clip.includes('"CouWork"')) importTextArea.value = clip.trim();
+            }
+          } catch (err) {}
+          importTextModal.classList.add('open');
+          importTextArea.focus();
+        });
+        document.getElementById('btnCloseImportTextModal').addEventListener('click', () => importTextModal.classList.remove('open'));
+        document.getElementById('btnCancelImportText').addEventListener('click', () => importTextModal.classList.remove('open'));
+        document.getElementById('btnImportTextPickFile').addEventListener('click', () => {
+          document.getElementById('inputBackupFile').click();
+        });
+        document.getElementById('btnConfirmImportText').addEventListener('click', () => {
+          const raw = (importTextArea.value || '').trim();
+          if (!raw) { showToast('백업 JSON 텍스트를 붙여넣으세요.', 'error'); return; }
+          try {
+            const parsed = JSON.parse(raw);
+            applyBackupPayload(parsed);
+            importTextModal.classList.remove('open');
+          } catch (err) {
+            showToast('백업 JSON 형식이 올바르지 않습니다.', 'error');
+          }
+        });
+
+        document.getElementById('btnBackupUploadTrigger').addEventListener('click', () => document.getElementById('inputBackupFile').click());
+        document.getElementById('inputBackupFile').addEventListener('change', (e) => {
           const file = e.target.files && e.target.files[0];
           if (!file) return;
           const reader = new FileReader();
           reader.onload = () => {
             try {
-              const parsed = JSON.parse(String(reader.result || '{}'));
-              GasBridge.applyPartitionsToLocal(parsed.partitions || parsed);
-              loadAllStorage(); renderCalendar(); renderSettingsView();
-              showToast('백업 파일을 불러왔습니다.', 'success');
-            } catch (err) { showToast('올바른 백업 JSON 파일이 아닙니다.', 'error'); }
+              applyBackupPayload(JSON.parse(reader.result));
+              importTextModal.classList.remove('open');
+            } catch (err) { showToast('백업 파일 읽기에 실패했습니다.', 'error'); }
           };
           reader.readAsText(file);
-        });
-
-        document.getElementById('btnBackupCopyText').addEventListener('click', async () => {
-          const payload = JSON.stringify({ version: APP_VERSION, partitions: GasBridge.collectAllPartitions() });
-          try { await navigator.clipboard.writeText(payload); showToast('백업 텍스트가 클립보드에 복사되었습니다.', 'success'); }
-          catch (err) { showToast('복사에 실패했습니다.', 'error'); }
-        });
-
-        document.getElementById('btnBackupPasteText').addEventListener('click', () => {
-          document.getElementById('importTextArea').value = '';
-          document.getElementById('importTextModalBackdrop').classList.add('open');
-        });
-        document.getElementById('btnCloseImportTextModal').addEventListener('click', () => document.getElementById('importTextModalBackdrop').classList.remove('open'));
-        document.getElementById('btnCancelImportText').addEventListener('click', () => document.getElementById('importTextModalBackdrop').classList.remove('open'));
-        document.getElementById('btnImportTextPickFile').addEventListener('click', () => fileInput.click());
-        document.getElementById('btnConfirmImportText').addEventListener('click', () => {
-          try {
-            const parsed = JSON.parse(document.getElementById('importTextArea').value || '{}');
-            GasBridge.applyPartitionsToLocal(parsed.partitions || parsed);
-            loadAllStorage(); renderCalendar(); renderSettingsView();
-            document.getElementById('importTextModalBackdrop').classList.remove('open');
-            showToast('백업 텍스트를 불러왔습니다.', 'success');
-          } catch (err) { showToast('JSON 형식이 올바르지 않습니다.', 'error'); }
-        });
-
-        document.getElementById('btnOpenCenterModal').addEventListener('click', () => {
-          const sel = document.getElementById('ceExistingSelect');
-          sel.innerHTML = '<option value="">-- 새 센터 추가 --</option>' + state.centers
-            .slice().sort((a, b) => (a.code || '').localeCompare(b.code || '', 'en'))
-            .map((c) => `<option value="${escapeHtml(c.code)}">${escapeHtml(c.code)} · ${escapeHtml(c.name)}</option>`).join('');
-          document.getElementById('btnDeleteCenter').style.display = 'none';
-          document.getElementById('centerModalBackdrop').classList.add('open');
-        });
-        document.getElementById('btnCloseCenterModal').addEventListener('click', () => document.getElementById('centerModalBackdrop').classList.remove('open'));
-        document.getElementById('btnCancelCenterModal').addEventListener('click', () => document.getElementById('centerModalBackdrop').classList.remove('open'));
-        document.getElementById('btnNewCenterMode').addEventListener('click', () => {
-          document.getElementById('ceExistingSelect').value = '';
-          document.getElementById('ceRegion').value = '';
-          document.getElementById('ceName').value = '';
-          document.getElementById('ceCode').value = '';
-          document.getElementById('btnDeleteCenter').style.display = 'none';
-        });
-        document.getElementById('ceExistingSelect').addEventListener('change', (e) => {
-          const found = state.centers.find((c) => c.code === e.target.value);
-          if (!found) return;
-          document.getElementById('ceCorp').value = found.corp || 'CFS';
-          document.getElementById('ceRegion').value = found.region || '';
-          document.getElementById('ceName').value = found.name || '';
-          document.getElementById('ceCode').value = found.code || '';
-          document.getElementById('ceTemp').value = found.temp || '상온';
-          document.getElementById('btnDeleteCenter').style.display = 'inline-flex';
-        });
-        document.getElementById('btnSaveCenter').addEventListener('click', () => {
-          const code = normalizeCenterCode(document.getElementById('ceCode').value);
-          const name = document.getElementById('ceName').value.trim();
-          if (!code || !name) { showToast('센터코드와 센터명을 입력하세요.', 'error'); return; }
-          const obj = {
-            corp: document.getElementById('ceCorp').value,
-            region: document.getElementById('ceRegion').value.trim() || '경기',
-            name,
-            code,
-            temp: document.getElementById('ceTemp').value
-          };
-          const idx = state.centers.findIndex((c) => c.code === code);
-          if (idx >= 0) state.centers[idx] = obj;
-          else state.centers.push(obj);
-          saveCenters();
-          document.getElementById('centerModalBackdrop').classList.remove('open');
-          showToast('센터가 저장되었습니다.', 'success');
-        });
-        document.getElementById('btnDeleteCenter').addEventListener('click', () => {
-          const code = document.getElementById('ceExistingSelect').value;
-          if (!code) return;
-          state.centers = state.centers.filter((c) => c.code !== code);
-          saveCenters();
-          document.getElementById('centerModalBackdrop').classList.remove('open');
-          showToast('센터가 삭제되었습니다.', 'success');
+          e.target.value = '';
         });
       }
 
-      loadAllStorage();
-      bindEvents();
-      renderGoogleBadge();
-      renderCalendar();
-      renderSettingsView();
+      
+      function renderWeeklyAnnualLeaveHtml(year, month, weekDates, weekRecs, allRecords, holidays) {
+        const enabled = state.settings.annualLeaveEnabled !== false;
+        const leaveDay = Number(state.settings.annualLeaveDay) || 0;
+        if (!enabled || !leaveDay) return '';
+
+        const targetCorp = (state.settings.annualLeaveCorp === 'CLS') ? 'CLS' : 'CFS';
+        const hasBaseInWeek = weekDates.some((d) => {
+          const dt = parseDateStr(d);
+          return dt.getFullYear() === year && dt.getMonth() === month && dt.getDate() === leaveDay;
+        });
+
+        if (!hasBaseInWeek) {
+          const monthWeekdayHolidays = new Set(
+            (holidays || []).filter((hStr) => {
+              const hd = parseDateStr(hStr);
+              return hd.getFullYear() === year && hd.getMonth() === month && hd.getDay() !== 0 && hd.getDay() !== 6;
+            })
+          );
+          const weekHolidayCount = weekDates.filter((d) => {
+            const dt = parseDateStr(d);
+            return dt.getFullYear() === year && dt.getMonth() === month && monthWeekdayHolidays.has(d);
+          }).length;
+          const denom = Math.max(1, 5 - weekHolidayCount);
+          const done = weekRecs.filter((r) => (r.corp || 'CFS') === targetCorp).length;
+          return `<div style="margin-top:4px; font-size:11px; color:var(--text-muted); font-weight:600;">만근 ${done}/${denom}일 달성중</div>`;
+        }
+
+        const ymPrefix = `${year}-${pad2(month + 1)}-`;
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const clampedDay = Math.min(leaveDay, daysInMonth);
+        const beforeSet = new Set();
+        for (let day = 1; day <= clampedDay; day++) beforeSet.add(`${ymPrefix}${pad2(day)}`);
+        const afterSet = new Set();
+        for (let day = clampedDay + 1; day <= daysInMonth; day++) afterSet.add(`${ymPrefix}${pad2(day)}`);
+
+        const corpDates = new Set(
+          (allRecords || []).filter((r) => (r.corp || 'CFS') === targetCorp).map((r) => r.date)
+        );
+        const beforeDone = Array.from(beforeSet).filter((d) => corpDates.has(d)).length;
+        const afterDone = Array.from(afterSet).filter((d) => corpDates.has(d)).length;
+
+        const beforeText = beforeDone >= 2
+          ? `${clampedDay}일까지 ${beforeDone}/2일 근무완료 · 만근달성완료`
+          : `${clampedDay}일까지 ${beforeDone}/2일 근무완료 (${Math.max(0, 2 - beforeDone)}일 근무필요)`;
+
+        let afterText = '';
+        if (afterSet.size > 0) {
+          if (afterDone >= 3) afterText = `${clampedDay}일부터 ${afterDone}/3근무완료 · 만근완료`;
+          else if (afterDone === 0) afterText = `${clampedDay}일부터 0/3 근무필요`;
+          else afterText = `${clampedDay}일부터 ${afterDone}/3근무완료`;
+        }
+
+        return `
+          <div style="margin-top:4px; font-size:11px; color:var(--text-sub); font-weight:700; display:flex; flex-wrap:wrap; gap:10px;">
+            <span>[${escapeHtml(targetCorp)} 기준일 ${clampedDay}일] ${escapeHtml(beforeText)}</span>
+            ${afterText ? `<span>· ${escapeHtml(afterText)}</span>` : ''}
+          </div>
+        `;
+      }
+
+      function init() {
+        loadAllStorage();
+        const now = new Date();
+        state.calYear = now.getFullYear(); state.calMonth = now.getMonth();
+        state.annualYear = now.getFullYear(); state.settingsYear = now.getFullYear();
+        renderGoogleBadge(); bindEvents(); renderCalendar();
+        if (typeof window !== 'undefined' && window.matchMedia) {
+          const mq = window.matchMedia('(max-width: 720px)');
+          const onMqChange = () => { if (state.view === 'main') renderCalendar(); };
+          if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onMqChange);
+          else if (typeof mq.addListener === 'function') mq.addListener(onMqChange);
+        }
+        if (GasBridge.isGasWebApp()) {
+          GasBridge.syncSessionInfo(state.settings.sheetUrl).then((res) => {
+            if (res.ok && res.meta && res.meta.email && !state.settings.googleUser) {
+              state.settings.googleUser = { name: res.meta.email.split('@')[0] || 'GAS 사용자', email: res.meta.email, provider: 'gas-session' };
+              saveSettings();
+            }
+            renderGoogleBadge();
+            if (state.view === 'settings') renderSettingsView();
+          });
+        }
+      }
+
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+      else init();
     })();
   </script>
 </body>
