@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v0.57 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v0.58 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -967,7 +967,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v0.57</span>
+        <span class="brand-ver" id="appVersionBadge">v0.58</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1305,7 +1305,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v0.57')
+      .setTitle('CouWork v0.58')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1948,7 +1948,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '0.56';
+      const APP_VERSION = '0.58';
       function normalizeCenterCode(code) {
         const c = String(code || '').trim().toUpperCase();
         return c === 'INC2' ? 'ICH2' : c;
@@ -2889,7 +2889,13 @@ function apiPushAll(payload) {
         if (calcPunchInPayEl) calcPunchInPayEl.textContent = formatWon(punchInPay);
 
         const weekInfo = estimateWeeklyHolidayForDate(dateStr, corpKey, Math.max(0, basePay + adjPay));
-        const autoGross = Math.max(0, basePay + adjPay + incentive + transport + punchInPay);
+        const sixthMeta = syncSixthDayAllowanceUi(dateStr, corpKey, isHoliday);
+        const overrideWkRaw = document.getElementById('workWeeklyHolidayOverride')?.value;
+        const hasWkOverride = overrideWkRaw !== undefined && overrideWkRaw !== '' && !Number.isNaN(Number(overrideWkRaw));
+        const fifthDayWeeklyPay = (sixthMeta.ord >= 5)
+          ? (hasWkOverride ? Math.max(0, Number(overrideWkRaw) || 0) : (Number(weekInfo.totalAllowance) || 0))
+          : 0;
+        const autoGross = Math.max(0, basePay + adjPay + fifthDayWeeklyPay + sixthMeta.sixthAllowance + incentive + transport + punchInPay);
 
         let grossPay = autoGross;
         if (state.grossPayManuallyEdited) grossPay = Math.max(0, Number(document.getElementById('workGrossPay').value) || 0);
@@ -2988,6 +2994,62 @@ function apiPushAll(payload) {
         const perShift = Math.round(totalAllowance / corpShifts.length);
         const accrualMonth = String(fiveShifts[4].date || '').slice(0, 7);
         return { count: corpShifts.length, avgHours, rate, totalAllowance, perShift, accrualMonth };
+      }
+
+      
+      function getWeekDayOrdinal(dateStr, corp) {
+        const sunStr = getSundayOfWeek(dateStr);
+        const sunDate = parseDateStr(sunStr);
+        const weekSet = new Set();
+        for (let i = 0; i < 7; i++) {
+          const tmp = new Date(sunDate);
+          tmp.setDate(sunDate.getDate() + i);
+          weekSet.add(toDateStr(tmp));
+        }
+        const corpRecs = getAllRecords()
+          .filter((r) => r && weekSet.has(r.date) && (r.corp || 'CFS') === corp)
+          .sort((a, b) => a.date.localeCompare(b.date));
+        const idx = corpRecs.findIndex((r) => r.date === dateStr);
+        return idx >= 0 ? idx + 1 : corpRecs.length + 1;
+      }
+
+      function syncSixthDayAllowanceUi(dateStr, corp, isHolidayChecked) {
+        const sixthCb = document.getElementById('workIsSixthSpecial');
+        const sixthPayEl = document.getElementById('calcSixthSpecialPay');
+        const noticeEl = document.getElementById('specialPayNotice');
+        const ord = getWeekDayOrdinal(dateStr, corp);
+        const isSixthOrMore = ord >= 6;
+        const year = Number(String(dateStr || '').split('-')[0]) || 2026;
+        const rate = getCorpMinimumHourlyRate(year, corp);
+        const startTime = document.getElementById('workStartTime')?.value || '08:00';
+        const endTime = document.getElementById('workEndTime')?.value || '18:00';
+        const shift = document.getElementById('workShift')?.value || '주간조';
+        const breakHrs = getBreakHours(corp, shift);
+        const actualHrs = Math.max(0, calcDurationHours(startTime, endTime) - breakHrs);
+        const sixthAllowance = isSixthOrMore && !isHolidayChecked ? Math.round(actualHrs * rate * 0.5) : 0;
+
+        if (sixthCb) {
+          sixthCb.checked = isSixthOrMore && !isHolidayChecked;
+        }
+        if (sixthPayEl) {
+          sixthPayEl.textContent = formatWon(sixthAllowance);
+        }
+        if (noticeEl) {
+          if (ord === 5) {
+            noticeEl.style.display = 'block';
+            noticeEl.textContent = '5일차 기준: 주휴수당이 세전 급여에 합산 반영됩니다.';
+          } else if (isSixthOrMore && isHolidayChecked) {
+            noticeEl.style.display = 'block';
+            noticeEl.textContent = '6일차 공휴일 근무: [법정공휴일 수당 적용]으로 분류되었습니다. (주6일 출근수당 중복 미적용)';
+          } else if (isSixthOrMore && !isHolidayChecked) {
+            noticeEl.style.display = 'block';
+            noticeEl.textContent = `6일차 평일 근무: [주6일 출근수당]으로 자동 체크되었습니다. (예상 ${formatWon(sixthAllowance)})`;
+          } else {
+            noticeEl.style.display = 'none';
+            noticeEl.textContent = '';
+          }
+        }
+        return { ord, sixthAllowance };
       }
 
       function estimateWeeklyHolidayForDate(dateStr, corp, currentShiftBasePlusExtra) {
@@ -5037,6 +5099,7 @@ function apiPushAll(payload) {
           document.getElementById('netPayLabel').textContent = state.netPayManuallyEdited ? '세후액 (사용자 수정됨, 원)' : '예상 세후액 (자동계산, 원)';
         });
 
+        document.getElementById('workWeeklyHolidayOverride')?.addEventListener('input', () => { state.grossPayManuallyEdited = false; state.netPayManuallyEdited = false; calculateWorkDraft(); });
         document.getElementById('workNetPay').addEventListener('input', () => {
           state.netPayManuallyEdited = true;
           document.getElementById('netPayLabel').textContent = '세후액 (사용자 수정됨, 원)';
@@ -5076,6 +5139,7 @@ function apiPushAll(payload) {
             punchInPay: (state.settings.punchInEnabled !== false && getMonthlyWorkDatesMap(getAllRecords()).has(dateStr)) ? Math.round((Number(state.settings.punchInAmountMan) || 0) * 10000) : 0,
             transport: Math.max(0, Number(document.getElementById('workTransport').value) || 0),
             basePay: calc.basePay, extraPay: calc.extraPay, deductionPay: calc.deductionPay || 0, weeklyHolidayAllowance: calc.weeklyHolidayAllowance,
+            isSixthSpecial: Boolean(document.getElementById('workIsSixthSpecial')?.checked),
             grossPay: Math.max(0, Number(document.getElementById('workGrossPay').value) || 0),
             netPay: Math.max(0, Number(document.getElementById('workNetPay').value) || 0),
             grossPayManual: state.grossPayManuallyEdited, netPayManual: state.netPayManuallyEdited,
