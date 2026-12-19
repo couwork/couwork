@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v0.63 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v0.64 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -972,7 +972,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v0.63</span>
+        <span class="brand-ver" id="appVersionBadge">v0.64</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1310,7 +1310,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v0.63')
+      .setTitle('CouWork v0.64')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1953,7 +1953,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '0.63';
+      const APP_VERSION = '0.64';
       function normalizeCenterCode(code) {
         const c = String(code || '').trim().toUpperCase();
         return c === 'INC2' ? 'ICH2' : c;
@@ -3633,9 +3633,9 @@ function apiPushAll(payload) {
               const isEnCal = (state.settings.lang === 'en') || ((document.documentElement.lang || '').toLowerCase().startsWith('en'));
               const p = document.createElement('span'); p.className = 'punch-in-badge'; p.textContent = isEnCal ? 'Punch In' : '펀치인'; topDiv.appendChild(p);
             }
-            if (annualEnabled && !isOtherMonth && leaveDay > 0 && cellDate.getDate() === leaveDay) {
+            if (annualEnabled && !isOtherMonth && leaveDay > 0 && cycleRange && (dateStr === cycleRange.startStr || dateStr === cycleRange.endStr)) {
               const aBadge = document.createElement('span'); aBadge.className = 'badge-annual-day';
-              aBadge.textContent = (cycleRange && dateStr === cycleRange.startStr) ? '기산시작' : '정산마감';
+              aBadge.textContent = (dateStr === cycleRange.startStr) ? '기산시작' : '정산마감';
               topDiv.appendChild(aBadge);
             }
             if (holidays.has(dateStr)) {
@@ -3717,33 +3717,54 @@ function apiPushAll(payload) {
 
           const buildGoalLines = () => {
             const lines = [];
-            const cutDay = leaveDay || 24;
-            const hasLeaveBoundaryInWeek = weekDates.some((dStr) => {
-              const dt = parseDateStr(dStr);
-              return dt.getFullYear() === year && dt.getMonth() === month && dt.getDate() === cutDay;
-            });
-            if (hasLeaveBoundaryInWeek) {
-              const beforeDates = weekDates.filter((dStr) => {
-                const dt = parseDateStr(dStr);
-                return dt.getFullYear() === year && dt.getMonth() === month && dt.getDate() <= cutDay;
-              });
-              const afterDates = weekDates.filter((dStr) => {
-                const dt = parseDateStr(dStr);
-                return dt.getFullYear() === year && dt.getMonth() === month && dt.getDate() > cutDay;
-              });
-              const bStart = beforeDates.length ? parseDateStr(beforeDates[0]).getDate() : 1;
-              const bEnd = beforeDates.length ? parseDateStr(beforeDates[beforeDates.length - 1]).getDate() : cutDay;
-              const bDone = countWorked(beforeDates);
-              const bReqRaw = countWorkable(beforeDates);
-              const bReq = bReqRaw > 0 ? bReqRaw : 1;
-              const bPct = Math.round((bDone / bReq) * 100);
-              lines.push(`${bStart}-${bEnd}일은 ${bEnd}일까지(${bDone}일 달성) ${bDone}/${bReq}달성(${bPct}%)`);
+            const anchorDay = leaveDay || 23;
+            const cycleRange = getAnnualLeaveCycleRange(year, month, anchorDay);
+            const prevCycleRange = getAnnualLeaveCycleRange(year, month === 0 ? 11 : month - 1, anchorDay);
+            const nextCycleRange = getAnnualLeaveCycleRange(year, month === 11 ? 0 : month + 1, anchorDay);
+            const boundaryStarts = new Set([prevCycleRange.startStr, cycleRange.startStr, nextCycleRange.startStr]);
+            const boundaryEnds = new Set([prevCycleRange.endStr, cycleRange.endStr, nextCycleRange.endStr]);
 
-              const aReqRaw = countWorkable(afterDates);
-              if (aReqRaw > 0) {
-                const aDone = countWorked(afterDates);
-                const aPct = Math.round((aDone / aReqRaw) * 100);
-                lines.push(`${aDone}/${aReqRaw}달성(${aPct}%)`);
+            const hasCycleStartInWeek = weekDates.some((dStr) => boundaryStarts.has(dStr));
+            const hasCycleEndInWeek = weekDates.some((dStr) => boundaryEnds.has(dStr));
+
+            if (hasCycleStartInWeek || hasCycleEndInWeek) {
+              const startDateInWeek = weekDates.find((dStr) => boundaryStarts.has(dStr));
+              const endDateInWeek = weekDates.find((dStr) => boundaryEnds.has(dStr));
+              const splitDate = startDateInWeek || endDateInWeek;
+
+              const prevPart = weekDates.filter((dStr) => (startDateInWeek ? dStr < startDateInWeek : dStr <= endDateInWeek));
+              const nextPart = weekDates.filter((dStr) => (startDateInWeek ? dStr >= startDateInWeek : dStr > endDateInWeek));
+
+              if (prevPart.length) {
+                const pEndDt = parseDateStr(prevPart[prevPart.length - 1]);
+                const pReqRaw = countWorkable(prevPart);
+                if (pReqRaw > 0) {
+                  const pDone = countWorked(prevPart);
+                  const pPct = Math.round((pDone / pReqRaw) * 100);
+                  lines.push(`~${pEndDt.getMonth() + 1}/${pEndDt.getDate()} 마감 ${pDone}/${pReqRaw}달성(${pPct}%)`);
+                }
+              }
+              if (nextPart.length) {
+                const nStartDt = parseDateStr(nextPart[0]);
+                const nCycleEndDt = parseDateStr(
+                  (nStartDt.getDate() >= anchorDay)
+                    ? getAnnualLeaveCycleRange(nStartDt.getFullYear(), nStartDt.getMonth() === 11 ? 0 : nStartDt.getMonth() + 1, anchorDay).endStr
+                    : cycleRange.endStr
+                );
+                const nReqRaw = countWorkable(nextPart);
+                if (nReqRaw > 0) {
+                  const nDone = countWorked(nextPart);
+                  const nPct = Math.round((nDone / nReqRaw) * 100);
+                  lines.push(`${nStartDt.getMonth() + 1}/${nStartDt.getDate()}~${nCycleEndDt.getMonth() + 1}/${nCycleEndDt.getDate()} 주기 ${nDone}/${nReqRaw}달성(${nPct}%)`);
+                }
+              }
+              if (!lines.length && splitDate) {
+                const req = countWorkable(weekDates);
+                const done = countWorked(weekDates);
+                if (req > 0) {
+                  const pct = Math.round((done / req) * 100);
+                  lines.push(`주간 ${done}/${req}일 달성 (${pct}%)`);
+                }
               }
             } else {
               const req = countWorkable(weekDates);
