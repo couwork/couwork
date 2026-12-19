@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v0.62 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v0.63 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -972,7 +972,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v0.62</span>
+        <span class="brand-ver" id="appVersionBadge">v0.63</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1310,7 +1310,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v0.62')
+      .setTitle('CouWork v0.63')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1953,7 +1953,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '0.62';
+      const APP_VERSION = '0.63';
       function normalizeCenterCode(code) {
         const c = String(code || '').trim().toUpperCase();
         return c === 'INC2' ? 'ICH2' : c;
@@ -3419,6 +3419,22 @@ function apiPushAll(payload) {
         return punch15Dates;
       }
 
+      function getAnnualLeaveCycleRange(year, monthIdx, leaveDay) {
+        const anchorDay = Math.max(1, Math.min(31, Number(leaveDay) || 25));
+        const prevMonthDate = new Date(year, monthIdx - 1, 1);
+        const prevLastDay = new Date(prevMonthDate.getFullYear(), prevMonthDate.getMonth() + 1, 0).getDate();
+        const startDt = new Date(
+          prevMonthDate.getFullYear(),
+          prevMonthDate.getMonth(),
+          Math.min(anchorDay, prevLastDay)
+        );
+
+        const curLastDay = new Date(year, monthIdx + 1, 0).getDate();
+        const endDay = Math.max(1, Math.min(anchorDay - 1, curLastDay));
+        const endDt = new Date(year, monthIdx, endDay);
+        return { startDt, endDt, startStr: toDateStr(startDt), endStr: toDateStr(endDt) };
+      }
+
       function getAnnualLeaveSegments(year, monthIdx, allRecords) {
         const enabled = state.settings.annualLeaveEnabled !== false;
         const leaveDay = Number(state.settings.annualLeaveDay) || 0;
@@ -3429,25 +3445,27 @@ function apiPushAll(payload) {
             .filter((r) => (r.corp || 'CFS') === corpPref)
             .map((r) => r.date)
         );
-        const lastDayNum = new Date(year, monthIdx + 1, 0).getDate();
-        const cutDay = Math.min(leaveDay, lastDayNum);
-        const holidays = new Set(KR_HOLIDAYS[year] || []);
+
+        const { startDt, endDt } = getAnnualLeaveCycleRange(year, monthIdx, leaveDay);
+        const holidaySet = new Set([
+          ...(KR_HOLIDAYS[startDt.getFullYear()] || []),
+          ...(KR_HOLIDAYS[endDt.getFullYear()] || [])
+        ]);
 
         const isWorkableDay = (dt) => {
           const dow = dt.getDay();
           const ds = toDateStr(dt);
-          return dow !== 0 && dow !== 6 && !holidays.has(ds);
+          return dow !== 0 && dow !== 6 && !holidaySet.has(ds);
         };
 
-        // 1~cutDay 구간을 주말/공휴일 기준으로 분할 (8월 예시: 23-24 1일, 25-29 4일 등)
+        // 기준일(예: 25일) ~ 차달 기준일-1(예: 24일) 정산 주기 내 소정근로일 세그먼트 산정
         const segments = [];
         let curDates = [];
         let curWorkable = 0;
-        for (let day = 1; day <= cutDay; day++) {
-          const dt = new Date(year, monthIdx, day);
-          const ds = toDateStr(dt);
-          const workable = isWorkableDay(dt);
-          if (workable) {
+        const cursor = new Date(startDt);
+        while (cursor <= endDt) {
+          const ds = toDateStr(cursor);
+          if (isWorkableDay(cursor)) {
             curDates.push(ds);
             curWorkable++;
           } else if (curWorkable > 0) {
@@ -3455,12 +3473,12 @@ function apiPushAll(payload) {
             curDates = [];
             curWorkable = 0;
           }
+          cursor.setDate(cursor.getDate() + 1);
         }
         if (curWorkable > 0) {
           segments.push({ dates: curDates, reqDays: curWorkable });
         }
 
-        // 4일 이상 구간(또는 직전 1일+4일 만근 구간)을 만근 세그먼트로 산정
         const qualSegs = segments.filter((s) => s.reqDays >= 4);
         const targetSegs = qualSegs.length >= 2 ? qualSegs.slice(-2) : segments.slice(-2);
 
@@ -3480,7 +3498,8 @@ function apiPushAll(payload) {
         const enabled = state.settings.annualLeaveEnabled !== false;
         const leaveDay = Number(state.settings.annualLeaveDay) || 0;
         if (!enabled || !leaveDay) return { dateToGroup: new Map(), groups: [] };
-        const ym = `${year}-${pad2(monthIdx + 1)}`;
+        const { startStr, endStr } = getAnnualLeaveCycleRange(year, monthIdx, leaveDay);
+        const ym = `${startStr.slice(0, 7)}~${endStr.slice(0, 7)}`;
         const segs = getAnnualLeaveSegments(year, monthIdx, allRecords);
         const dateToGroup = new Map();
         const groups = segs.map((seg) => {
@@ -3589,7 +3608,10 @@ function apiPushAll(payload) {
             const dow = cellDate.getDay();
             const grpInfo = !isOtherMonth ? annualOverlay.dateToGroup.get(dateStr) : null;
             const isPunch15 = punchInEnabled && punch15Dates.has(dateStr);
-            const isAnnualLeaveDay = annualEnabled && !isOtherMonth && leaveDay > 0 && cellDate.getDate() === leaveDay;
+            const cycleRange = (annualEnabled && leaveDay > 0) ? getAnnualLeaveCycleRange(year, month, leaveDay) : null;
+            const isAnnualLeaveDay = Boolean(
+              cycleRange && (dateStr === cycleRange.startStr || dateStr === cycleRange.endStr)
+            );
             td.className = 'cal-cell'
               + (isOtherMonth ? ' other-month' : '')
               + (dow === 0 ? ' sun' : '')
@@ -3612,7 +3634,9 @@ function apiPushAll(payload) {
               const p = document.createElement('span'); p.className = 'punch-in-badge'; p.textContent = isEnCal ? 'Punch In' : '펀치인'; topDiv.appendChild(p);
             }
             if (annualEnabled && !isOtherMonth && leaveDay > 0 && cellDate.getDate() === leaveDay) {
-              const aBadge = document.createElement('span'); aBadge.className = 'badge-annual-day'; aBadge.textContent = '만근일'; topDiv.appendChild(aBadge);
+              const aBadge = document.createElement('span'); aBadge.className = 'badge-annual-day';
+              aBadge.textContent = (cycleRange && dateStr === cycleRange.startStr) ? '기산시작' : '정산마감';
+              topDiv.appendChild(aBadge);
             }
             if (holidays.has(dateStr)) {
               const b = document.createElement('span'); b.className = 'badge-holiday'; b.textContent = '공휴일'; topDiv.appendChild(b);
