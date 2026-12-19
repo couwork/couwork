@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v0.53 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v0.54 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -935,7 +935,7 @@
       .cal-entry { padding: 2px 3px; gap: 1px; margin-bottom: 2px; }
       .cal-line-1 { font-size: 9.5px; letter-spacing: -0.03em; }
       .cal-line-2 { font-size: 8.5px; letter-spacing: -0.03em; }
-      .cal-line-3 { display: none; }
+      .cal-line-3 { display: block; font-size: 8.5px; letter-spacing: -0.03em; opacity: 0.9; }
       .cal-line-4 { font-size: 8.5px; letter-spacing: -0.03em; }
       .punch-in-badge, .annual-group-chip { font-size: 8px; padding: 0 2px; }
     }
@@ -949,7 +949,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v0.53</span>
+        <span class="brand-ver" id="appVersionBadge">v0.54</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1287,7 +1287,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v0.53')
+      .setTitle('CouWork v0.54')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1930,7 +1930,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '0.53';
+      const APP_VERSION = '0.54';
       function normalizeCenterCode(code) {
         const c = String(code || '').trim().toUpperCase();
         return c === 'INC2' ? 'ICH2' : c;
@@ -3202,22 +3202,56 @@ function apiPushAll(payload) {
         return `https://coufc.coupang.com/${code}`;
       }
 
-      function formatCompactCalendarEntry(record) {
+      function isMobileCalendarViewport() {
+        return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 720px)').matches;
+      }
+
+      function formatCalendarEntryDisplay(record) {
         const mode = state.settings.centerDisplayMode || 'ko';
         const found = findCenterRecord(record);
         const code = (found && found.code) || normalizeCodeToken(record.centerCode) || record.centerName || '-';
         const name = (found && found.name) || record.centerName || code;
         const shiftRaw = String((record && record.shift) || '').trim();
         const procRaw = String((record && record.process) || '').trim();
+        const detailText = formatDetailFirstLine(record);
+        const hasDetail = detailText && detailText !== '-';
         const grossMan = ((Number(record && record.grossPay) || 0) / 10000).toFixed(1).replace(/\.0$/, '');
-        if (mode === 'en') {
-          const sCode = SHORT_SHIFT_EN[shiftRaw] || shiftRaw.slice(0, 1);
-          const pCode = SHORT_PROC_EN[procRaw] || (procRaw.toUpperCase() === 'ICQA' ? 'IQ' : procRaw.slice(0, 2).toUpperCase());
-          return { line1: code, line2: `${sCode} ${pCode}`.trim(), line3: grossMan };
+        const isMobile = isMobileCalendarViewport();
+
+        if (isMobile) {
+          if (mode === 'en') {
+            const sCode = SHORT_SHIFT_EN[shiftRaw] || shiftRaw.slice(0, 1);
+            const pCode = procRaw ? procRaw.toUpperCase() : '';
+            return {
+              line1: code,
+              line2: `${sCode} ${pCode}`.trim(),
+              line3: hasDetail ? detailText : '',
+              line4: grossMan
+            };
+          }
+          const sKo = SHORT_SHIFT_KO[shiftRaw] || shiftRaw;
+          const pKo = SHORT_PROC_KO[procRaw] || (PROCESS_LABEL_KO[procRaw] || procRaw);
+          return {
+            line1: name,
+            line2: sKo,
+            line3: pKo,
+            line4: grossMan
+          };
         }
-        const sKo = SHORT_SHIFT_KO[shiftRaw] || shiftRaw;
-        const pKo = SHORT_PROC_KO[procRaw] || (PROCESS_LABEL_KO[procRaw] || procRaw);
-        return { line1: name, line2: `${sKo} ${pKo}`.trim(), line3: grossMan };
+
+        // Desktop / wider viewport: full shift + process + detail
+        const centerLabel = mode === 'en' ? code : name;
+        const shiftProcLabel = formatShiftLine(record);
+        return {
+          line1: centerLabel,
+          line2: shiftProcLabel,
+          line3: hasDetail ? detailText : '',
+          line4: grossMan
+        };
+      }
+
+      function formatCompactCalendarEntry(record) {
+        return formatCalendarEntryDisplay(record);
       }
 
       function getMonthlyWorkDatesMap(allRecords) {
@@ -3360,14 +3394,21 @@ function apiPushAll(payload) {
                 const isManualConfirmed = Boolean(sh.grossPayManual) || (sh.wageStatus === 'MANUAL_CONFIRMED');
                 const isWarn = !isManualConfirmed && sh.wageStatus && sh.wageStatus !== 'OK' && sh.wageStatus !== 'HOURLY_FALLBACK';
                 entry.className = 'cal-entry clickable-shift' + (isCls ? ' cls' : '') + (isWarn ? ' warn' : '');
-                const compact = formatCompactCalendarEntry(sh);
+                const disp = formatCalendarEntryDisplay(sh);
                 const l1 = document.createElement('div'); l1.className = 'cal-line-1';
-                l1.textContent = compact.line1;
+                l1.textContent = disp.line1;
                 const l2 = document.createElement('div'); l2.className = 'cal-line-2';
-                l2.textContent = compact.line2;
-                const l3 = document.createElement('div'); l3.className = 'cal-line-4';
-                l3.textContent = isWarn ? '확인필요' : compact.line3;
-                entry.appendChild(l1); entry.appendChild(l2); entry.appendChild(l3);
+                l2.textContent = disp.line2;
+                entry.appendChild(l1);
+                entry.appendChild(l2);
+                if (disp.line3) {
+                  const l3 = document.createElement('div'); l3.className = 'cal-line-3';
+                  l3.textContent = disp.line3;
+                  entry.appendChild(l3);
+                }
+                const l4 = document.createElement('div'); l4.className = 'cal-line-4';
+                l4.textContent = isWarn ? '확인필요' : disp.line4;
+                entry.appendChild(l4);
                 if (shIdx > 0) {
                   entry.title = '클릭하여 추가근무 수정';
                   entry.addEventListener('click', (ev) => {
@@ -5338,6 +5379,12 @@ function apiPushAll(payload) {
         state.calYear = now.getFullYear(); state.calMonth = now.getMonth();
         state.annualYear = now.getFullYear(); state.settingsYear = now.getFullYear();
         renderGoogleBadge(); bindEvents(); renderCalendar();
+        if (typeof window !== 'undefined' && window.matchMedia) {
+          const mq = window.matchMedia('(max-width: 720px)');
+          const onMqChange = () => { if (state.view === 'main') renderCalendar(); };
+          if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onMqChange);
+          else if (typeof mq.addListener === 'function') mq.addListener(onMqChange);
+        }
         if (GasBridge.isGasWebApp()) {
           GasBridge.syncSessionInfo(state.settings.sheetUrl).then((res) => {
             if (res.ok && res.meta && res.meta.email && !state.settings.googleUser) {
