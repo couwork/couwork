@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v0.55 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v0.56 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -949,7 +949,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v0.55</span>
+        <span class="brand-ver" id="appVersionBadge">v0.56</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1287,7 +1287,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v0.55')
+      .setTitle('CouWork v0.56')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1930,7 +1930,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '0.55';
+      const APP_VERSION = '0.56';
       function normalizeCenterCode(code) {
         const c = String(code || '').trim().toUpperCase();
         return c === 'INC2' ? 'ICH2' : c;
@@ -2450,7 +2450,10 @@ function apiPushAll(payload) {
         { corp: 'CLS', region: '서울', name: '장안1', code: 'JAA1', temp: '상온' },
         { corp: 'CLS', region: '경기', name: '부천3', code: 'BUC3', temp: '상온' },
         { corp: 'CLS', region: '경기', name: '안양1', code: 'AYG1', temp: '상온' },
+        { corp: 'CLS', region: '경기', name: '화성1', code: 'HWA1', temp: 'CLS상온' },
+        { corp: 'CLS', region: '경기', name: '화성2', code: 'HWA2', temp: 'CLS상온' },
         { corp: 'CLS', region: '경기', name: '김포1', code: 'GMP1', temp: '상온' },
+        { corp: 'CLS', region: '경기', name: '일산1', code: 'ISN1', temp: 'CLS상온' },
         { corp: 'CLS', region: '경기', name: '일산2', code: 'ISN2', temp: '상온' },
         { corp: 'CLS', region: '경기', name: '일산5', code: 'ISN5', temp: '상온' },
         { corp: 'CLS', region: '경기', name: '군포1', code: 'GUN1', temp: '상온' },
@@ -3193,11 +3196,65 @@ function apiPushAll(payload) {
         '심야숏': 'NS'
       };
 
+
+      const CLS_PORTAL_LINKS = {
+        SCH1: 'https://helper.coupangls.com/seoul/6222/',
+        SSU1: 'https://helper.coupangls.com/seoul/45492',
+        SAM1: 'https://helper.coupangls.com/seoul/45489',
+        JAA1: 'https://helper.coupangls.com/seoul/45486',
+        SPA3: 'https://helper.coupangls.com/seoul/27159/',
+        ISN1: 'https://helper.coupangls.com/job/ing/11869',
+        ISN2: 'https://helper.coupangls.com/job/ing/19966',
+        ISN5: 'https://helper.coupangls.com/job/ing/6910',
+        NYJ2: 'https://helper.coupangls.com/job/ing/6217',
+        NYJ3: 'https://helper.coupangls.com/job/ing/6219',
+        DOH2: 'https://helper.coupangls.com/incheon/45617',
+        INC34: 'https://helper.coupangls.com/incheon/33928',
+        ICH2: 'https://helper.coupangls.com/incheon/22213',
+        INC2: 'https://helper.coupangls.com/incheon/22213',
+        INC20: 'https://helper.coupangls.com/incheon/6892',
+        HWA2: 'https://helper.coupangls.com/job/ing/50289',
+        HWA1: 'https://helper.coupangls.com/job/ing/23018',
+        DCH1: 'https://helper.coupangls.com/job/ing/45552',
+        GUN1: 'https://helper.coupangls.com/job/ing/12195',
+        BUC3: 'https://helper.coupangls.com/job/ing/11826',
+        YAT1: 'https://helper.coupangls.com/job/ing/11527',
+        GMP1: 'https://helper.coupangls.com/job/ing/6911',
+        AYG1: 'https://helper.coupangls.com/job/ing/6225'
+      };
+
       function getCenterPortalUrl(record) {
-        const code = normalizeCodeToken(record && (record.centerCode || record.centerName)).toLowerCase();
+        const rawCode = normalizeCodeToken(record && (record.centerCode || record.centerName));
+        const code = rawCode.toLowerCase();
         const corp = String((record && record.corp) || '').toUpperCase();
-        if (code === 'sch1' || code === '서초1') return 'https://helper.coupangls.com/seoul/6222/';
-        if (corp === 'CLS') return '';
+        if (code === 'inc_tw1' || code === 'inctw1' || code === '인천tw1') {
+          return 'https://coufc.coupang.com/tw1';
+        }
+        if (corp === 'CLS' || CLS_PORTAL_LINKS[rawCode]) {
+          if (rawCode === '서초1') return CLS_PORTAL_LINKS.SCH1;
+          if (rawCode === '성수1' || rawCode === '성수') return CLS_PORTAL_LINKS.SSU1;
+          if (rawCode === '삼선1' || rawCode === '삼선') return CLS_PORTAL_LINKS.SAM1;
+          if (rawCode === '장안1' || rawCode === '장안') return CLS_PORTAL_LINKS.JAA1;
+          if (rawCode === '송파3' || rawCode === '송파') return CLS_PORTAL_LINKS.SPA3;
+          if (rawCode === '일산1') return CLS_PORTAL_LINKS.ISN1;
+          if (rawCode === '일산2') return CLS_PORTAL_LINKS.ISN2;
+          if (rawCode === '일산5') return CLS_PORTAL_LINKS.ISN5;
+          if (rawCode === '남양주2') return CLS_PORTAL_LINKS.NYJ2;
+          if (rawCode === '남양주3') return CLS_PORTAL_LINKS.NYJ3;
+          if (rawCode === '도화2') return CLS_PORTAL_LINKS.DOH2;
+          if (rawCode === '인천34') return CLS_PORTAL_LINKS.INC34;
+          if (rawCode === '인천2') return CLS_PORTAL_LINKS.ICH2;
+          if (rawCode === '인천20') return CLS_PORTAL_LINKS.INC20;
+          if (rawCode === '화성2') return CLS_PORTAL_LINKS.HWA2;
+          if (rawCode === '화성1') return CLS_PORTAL_LINKS.HWA1;
+          if (rawCode === '동천1') return CLS_PORTAL_LINKS.DCH1;
+          if (rawCode === '군포1') return CLS_PORTAL_LINKS.GUN1;
+          if (rawCode === '부천3') return CLS_PORTAL_LINKS.BUC3;
+          if (rawCode === '야탑1') return CLS_PORTAL_LINKS.YAT1;
+          if (rawCode === '김포1') return CLS_PORTAL_LINKS.GMP1;
+          if (rawCode === '안양1') return CLS_PORTAL_LINKS.AYG1;
+          return CLS_PORTAL_LINKS[rawCode] || '';
+        }
         if (!code) return '';
         return `https://coufc.coupang.com/${code}`;
       }
