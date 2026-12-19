@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v0.58 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v0.59 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -283,8 +283,13 @@
     }
     body.annual-leave-off .weekly-holiday-edit-row,
     body.annual-leave-off #calcWeeklyHolidayRow,
-    body.annual-leave-off .annual-leave-only {
+    body.annual-leave-off .annual-leave-only,
+    body.annual-leave-off .week-goal-line {
       display: none !important;
+    }
+    .cal-cell.annual-leave-gold {
+      border: 2.5px solid #eab308 !important;
+      box-shadow: 0 0 0 2px rgba(234, 179, 8, 0.25), inset 0 0 0 1px rgba(250, 204, 21, 0.65);
     }
     .cal-cell-top {
       display: flex;
@@ -967,7 +972,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v0.58</span>
+        <span class="brand-ver" id="appVersionBadge">v0.59</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1049,7 +1054,7 @@
         <ul>
           <li>사원님들 개인 데이터는 개인 구글 계정및 로컬(사용PC, Mobile 기기)에 저장되며, 본인이외에는 열람할 수 없습니다.</li>
           <li>couwork는 개발목업이며, 데이터 보존을 책임지지않습니다.</li>
-          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-20 00:31 KST</span></li>
+          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-20 01:19 KST</span></li>
         </ul>
       </footer>
     </section>
@@ -1305,7 +1310,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v0.58')
+      .setTitle('CouWork v0.59')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1562,7 +1567,7 @@ function apiPushAll(payload) {
           </label>
           <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; cursor:pointer;">
             <input type="checkbox" id="workIsSixthSpecial" />
-            <span>주 6일차 특근수당 (자동)</span>
+            <span>주 6일차 특근수당</span>
           </label>
           <span class="card-sub" id="workBreakHint">휴게시간: 1시간 (CFS 기본)</span>
         </div>
@@ -1948,7 +1953,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '0.58';
+      const APP_VERSION = '0.59';
       function normalizeCenterCode(code) {
         const c = String(code || '').trim().toUpperCase();
         return c === 'INC2' ? 'ICH2' : c;
@@ -3014,22 +3019,30 @@ function apiPushAll(payload) {
       }
 
       function syncSixthDayAllowanceUi(dateStr, corp, isHolidayChecked) {
+        const holidayCb = document.getElementById('workIsHoliday');
         const sixthCb = document.getElementById('workIsSixthSpecial');
         const sixthPayEl = document.getElementById('calcSixthSpecialPay');
         const noticeEl = document.getElementById('specialPayNotice');
         const ord = getWeekDayOrdinal(dateStr, corp);
         const isSixthOrMore = ord >= 6;
         const year = Number(String(dateStr || '').split('-')[0]) || 2026;
+        const isLegalHolidayDate = (KR_HOLIDAYS[year] || []).includes(dateStr);
+        const effectiveHoliday = Boolean(isHolidayChecked || (isSixthOrMore && isLegalHolidayDate));
+
+        if (holidayCb && isSixthOrMore && isLegalHolidayDate && !holidayCb.checked) {
+          holidayCb.checked = true;
+        }
+
         const rate = getCorpMinimumHourlyRate(year, corp);
         const startTime = document.getElementById('workStartTime')?.value || '08:00';
         const endTime = document.getElementById('workEndTime')?.value || '18:00';
         const shift = document.getElementById('workShift')?.value || '주간조';
         const breakHrs = getBreakHours(corp, shift);
         const actualHrs = Math.max(0, calcDurationHours(startTime, endTime) - breakHrs);
-        const sixthAllowance = isSixthOrMore && !isHolidayChecked ? Math.round(actualHrs * rate * 0.5) : 0;
+        const sixthAllowance = isSixthOrMore && !effectiveHoliday ? Math.round(actualHrs * rate * 0.5) : 0;
 
         if (sixthCb) {
-          sixthCb.checked = isSixthOrMore && !isHolidayChecked;
+          sixthCb.checked = isSixthOrMore && !effectiveHoliday;
         }
         if (sixthPayEl) {
           sixthPayEl.textContent = formatWon(sixthAllowance);
@@ -3038,18 +3051,18 @@ function apiPushAll(payload) {
           if (ord === 5) {
             noticeEl.style.display = 'block';
             noticeEl.textContent = '5일차 기준: 주휴수당이 세전 급여에 합산 반영됩니다.';
-          } else if (isSixthOrMore && isHolidayChecked) {
+          } else if (isSixthOrMore && effectiveHoliday) {
             noticeEl.style.display = 'block';
-            noticeEl.textContent = '6일차 공휴일 근무: [법정공휴일 수당 적용]으로 분류되었습니다. (주6일 출근수당 중복 미적용)';
-          } else if (isSixthOrMore && !isHolidayChecked) {
+            noticeEl.textContent = '6일차 법정공휴일 근무: [법정공휴일 수당 적용]으로 표시됩니다.';
+          } else if (isSixthOrMore && !effectiveHoliday) {
             noticeEl.style.display = 'block';
-            noticeEl.textContent = `6일차 평일 근무: [주6일 출근수당]으로 자동 체크되었습니다. (예상 ${formatWon(sixthAllowance)})`;
+            noticeEl.textContent = `6일차 근무: [주 6일차 특근수당]으로 체크되었습니다. (예상 ${formatWon(sixthAllowance)})`;
           } else {
             noticeEl.style.display = 'none';
             noticeEl.textContent = '';
           }
         }
-        return { ord, sixthAllowance };
+        return { ord, sixthAllowance, effectiveHoliday };
       }
 
       function estimateWeeklyHolidayForDate(dateStr, corp, currentShiftBasePlusExtra) {
@@ -3509,7 +3522,7 @@ function apiPushAll(payload) {
               + (dow === 0 ? ' sun' : '')
               + (dow === 6 ? ' sat' : '')
               + (dateStr === todayStr ? ' today' : '')
-              + (isAnnualLeaveDay ? ' annual-leave-day' : '')
+              + (isAnnualLeaveDay ? ' annual-leave-day annual-leave-gold' : '')
               + (isPunch15 ? ' punch-in-15' : '')
               ;
             td.dataset.date = dateStr;
@@ -3607,14 +3620,17 @@ function apiPushAll(payload) {
           const formatGoalText = (labelPrefix, datesArr) => {
             const req = countWorkable(datesArr);
             const done = countWorked(datesArr);
-            if (req <= 0) return `${labelPrefix} 소정근무일 없음`;
-            if (done >= req) return `${labelPrefix} ${done}/${req}일 만근달성`;
-            if (done === 0) return `${labelPrefix} ${req}일 근무필요`;
-            return `${labelPrefix} ${done}/${req}일 근무필요`;
+            if (req <= 0) return `${labelPrefix} 소정근무일 없음 (달성률 0%)`;
+            const pct = Math.min(100, Math.round((done / req) * 100));
+            if (done >= req) return `${labelPrefix} ${done}/${req}일 만근달성 (달성률 ${pct}%)`;
+            if (done === 0) return `${labelPrefix} 0/${req}일 달성 (달성률 0% · ${req}일 근무필요)`;
+            return `${labelPrefix} ${done}/${req}일 달성 (달성률 ${pct}% · ${req - done}일 근무필요)`;
           };
 
-          // v0.55: 월 경계를 넘더라도 한 주(일~토) 단위로 만근 달성 여부를 판정
-          const goalHtml = `<div style="margin-top:4px; font-size:11px; font-weight:700; color:var(--text-sub);">${escapeHtml(formatGoalText('주간', weekDates))}</div>`;
+          // v0.59: 만근연차수당 인터페이스 표시 시에만 주간 만근 달성/달성률 표시
+          const goalHtml = annualEnabled
+            ? `<div class="week-goal-line" style="margin-top:4px; font-size:11px; font-weight:700; color:var(--text-sub);">${escapeHtml(formatGoalText('주간', weekDates))}</div>`
+            : '';
 
           summaryTd.innerHTML = `
             <div class="week-summary-flex">
