@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v1.179 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v0.5 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -852,6 +852,105 @@
       .quick-links { grid-template-columns: 1fr; }
       .badge-leave { font-size: 8px; padding: 0 3px; }
     }
+
+    /* v0.5 Mobile & Feature Enhancements */
+    .cal-cell.punch-in-15 {
+      box-shadow: inset 0 0 0 2.5px #94a3b8;
+      background-color: #f8fafc;
+    }
+    .punch-in-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 4px;
+      border-radius: 4px;
+      font-size: 9px;
+      font-weight: 800;
+      background: #e2e8f0;
+      color: #334155;
+      border: 1px solid #94a3b8;
+    }
+    .cal-cell.annual-group-pending {
+      outline: 2.5px solid #ef4444;
+      outline-offset: -2px;
+      z-index: 2;
+    }
+    .cal-cell.annual-group-done {
+      outline: 2.5px solid #eab308;
+      outline-offset: -2px;
+      z-index: 2;
+    }
+    .annual-group-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 4px;
+      font-size: 9px;
+      font-weight: 800;
+      color: #fff;
+      background: #ef4444;
+    }
+    .annual-group-chip.done {
+      background: #eab308;
+      color: #0f172a;
+    }
+    .center-portal-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: none;
+      border: 1px solid #bae6fd;
+    }
+    .center-portal-link:hover { background: #bae6fd; }
+    .center-portal-link.cls-link {
+      background: #f3e8ff;
+      color: #7e22ce;
+      border-color: #d8b4fe;
+    }
+    .weekly-holiday-edit-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+    }
+    .special-pay-notice {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    @media (max-width: 720px) {
+      .header-actions .btn-google {
+        max-width: 112px;
+        padding: 5px 8px;
+        font-size: 11px;
+      }
+      .calendar-table { border-spacing: 2px 6px; }
+      .cal-cell { padding: 3px 2px; min-height: 78px; border-radius: 6px; }
+      .cal-entry { padding: 2px 3px; gap: 1px; margin-bottom: 2px; }
+      .cal-line-1 { font-size: 9.5px; letter-spacing: -0.03em; }
+      .cal-line-2 { font-size: 8.5px; letter-spacing: -0.03em; }
+      .cal-line-3 { display: none; }
+      .cal-line-4 { font-size: 8.5px; letter-spacing: -0.03em; }
+      .punch-in-badge, .annual-group-chip { font-size: 8px; padding: 0 2px; }
+    }
+
   </style>
 </head>
 <body>
@@ -861,7 +960,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v1.179</span>
+        <span class="brand-ver" id="appVersionBadge">v0.5</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1027,7 +1126,7 @@
             <div class="card-title">퇴직가능여부계산 (4주 단위 주평균 15시간 · 4주 60시간 기준)</div>
             <div class="card-sub">조회날로부터 4주(28일) 블록으로 묶어 블록 내 주평균 근무시간(총 근무시간 ÷ 4)이 15시간 이상(4주 합계 60시간 이상)인지 판정하고 기산 시작일과 예상일을 계산합니다.</div>
           </div>
-          <span class="tag tag-cfs">실험실 · v1.179</span>
+          <span class="tag tag-cfs">실험실 · v0.5</span>
         </div>
 
         <div class="form-grid" style="margin-bottom:14px;">
@@ -1041,6 +1140,14 @@
               <option value="CFS">CFS</option>
               <option value="CLS">CLS</option>
             </select>
+          </div>
+          <div class="form-group full">
+            <label class="form-label" for="labBreakMode">퇴사/단절 산정 조건</label>
+            <div class="toggle-group" id="labBreakModeGroup">
+              <button type="button" class="toggle-btn active" id="btnLabBreakYes" data-lab-break="break">단절조건 (단절 시 리셋)</button>
+              <button type="button" class="toggle-btn" id="btnLabBreakNo" data-lab-break="nobreak">미단절조건 (단절기간 미산입·이전조건 승계)</button>
+            </div>
+            <span class="card-sub" id="labLastQuitCaption">설정된 최근 퇴사일: 없음</span>
           </div>
         </div>
 
@@ -1107,15 +1214,43 @@
       </div>
 
       <div class="card">
-        <div class="card-title" style="margin-bottom:12px;">만근연차수당일 &amp; 센터 표시 설정</div>
+        <div class="card-title" style="margin-bottom:12px;">펀치인 · 만근연차 · 퇴사일 &amp; 센터 표시 설정</div>
         <div class="form-grid">
           <div class="form-group">
-            <label class="form-label" for="inputAnnualLeaveDay">만근연차수당 기준일 (매월 일)</label>
+            <label class="form-label">
+              <span>펀치인 인센티브 적용 (월 15일 이상)</span>
+              <label style="display:inline-flex;align-items:center;gap:5px;font-weight:700;cursor:pointer;">
+                <input type="checkbox" id="togglePunchInEnabled" />
+                <span>적용</span>
+              </label>
+            </label>
+            <div style="display:flex; gap:8px;">
+              <input type="number" id="inputPunchInAmountMan" class="form-control" min="0" step="0.5" placeholder="만원 단위 (예: 5 = 5만원)" />
+              <button type="button" class="btn btn-primary" id="btnSavePunchIn">수정/저장</button>
+            </div>
+            <span class="card-sub">미적용 시 메인 펀치인 표시 및 자동합산이 해제됩니다.</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">
+              <span>만근연차수당 인터페이스 표시</span>
+              <label style="display:inline-flex;align-items:center;gap:5px;font-weight:700;cursor:pointer;">
+                <input type="checkbox" id="toggleAnnualLeaveEnabled" />
+                <span>표시</span>
+              </label>
+            </label>
             <div style="display:flex; gap:8px;">
               <input type="number" id="inputAnnualLeaveDay" class="form-control" min="1" max="31" placeholder="예: 15 (미입력 시 해제)" />
               <button type="button" class="btn btn-primary" id="btnSaveLeaveDay">수정/저장</button>
             </div>
-            <span class="card-sub">설정 시 메인 캘린더 해당 날짜에 '연차기준' 배지가 표시됩니다.</span>
+            <span class="card-sub">끄면 메인 캘린더의 만근 2/3 외곽선 및 표시가 숨겨집니다.</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="inputLastQuitDate">최근 퇴사일 (실험실 미단절/단절 기준)</label>
+            <div style="display:flex; gap:8px;">
+              <input type="date" id="inputLastQuitDate" class="form-control" />
+              <button type="button" class="btn btn-primary" id="btnSaveLastQuitDate">저장</button>
+            </div>
+            <span class="card-sub">미단절조건 선택 시 퇴사일~재입사 단절기간은 미산입됩니다.</span>
           </div>
           <div class="form-group">
             <label class="form-label">캘린더 센터 보기설정 (영어 ↔ 한글)</label>
@@ -1156,7 +1291,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v1.74')
+      .setTitle('CouWork v0.5')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1406,21 +1541,26 @@ function apiPushAll(payload) {
           </div>
         </div>
 
-        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:10px;">
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:6px;">
           <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; cursor:pointer;">
             <input type="checkbox" id="workIsHoliday" />
-            <span>법정공휴일 / 6일차 특근 적용</span>
+            <span>법정공휴일 수당 적용</span>
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; cursor:pointer;">
+            <input type="checkbox" id="workIsSixthSpecial" />
+            <span>주 6일차 특근수당 (자동)</span>
           </label>
           <span class="card-sub" id="workBreakHint">휴게시간: 1시간 (CFS 기본)</span>
         </div>
+        <div class="special-pay-notice" id="specialPayNotice" style="display:none;"></div>
 
         <div class="wage-warn-box" id="wageWarnBox"></div>
 
         <!-- Allowances -->
         <div class="form-grid">
           <div class="form-group">
-            <label class="form-label" for="workIncentive">인센티브 (과세, 원)</label>
-            <input type="number" id="workIncentive" class="form-control" value="0" min="0" step="1000" />
+            <label class="form-label" for="workIncentive">인센티브 (만원(수정/저장), 예: 1.5)</label>
+            <input type="number" id="workIncentive" class="form-control" value="0" min="0" step="0.1" placeholder="예: 1.5 (15,000원)" />
           </div>
           <div class="form-group">
             <label class="form-label" for="workTransport">교통비지원 (비과세, 원)</label>
@@ -1435,7 +1575,13 @@ function apiPushAll(payload) {
           <div class="calc-row"><span>조출 / 연장 여부</span><span id="calcEarlyOt">없음</span></div>
           <div class="calc-row"><span>기본 일급 (임금표 조회)</span><span id="calcBasePay">0원</span></div>
           <div class="calc-row"><span>조출/연장 추가 수당</span><span id="calcExtraPay">0원</span></div>
-          <div class="calc-row"><span>예상 주휴수당 (법인별 주5일 기준)</span><span id="calcWeeklyHoliday">0원</span></div>
+          <div class="calc-row"><span>주 6일차 특근수당</span><span id="calcSixthSpecialPay">0원</span></div>
+          <div class="calc-row"><span>펀치인 인센티브 (월 15일+)</span><span id="calcPunchInPay">0원</span></div>
+          <div class="calc-row"><span>예상 주휴수당 (5일차 합산·수정가능)</span><span id="calcWeeklyHoliday">0원</span></div>
+          <div class="weekly-holiday-edit-row">
+            <label class="card-sub" for="workWeeklyHolidayOverride" style="font-weight:700;">주휴수당 직접수정 (원)</label>
+            <input type="number" id="workWeeklyHolidayOverride" class="form-control" style="max-width:170px; padding:5px 8px;" min="0" step="100" placeholder="자동계산 사용" />
+          </div>
         </div>
 
         <div class="form-grid">
@@ -1708,8 +1854,8 @@ function apiPushAll(payload) {
 
         <div class="form-grid">
           <div class="form-group">
-            <label class="form-label" for="extraIncentive">인센티브 (과세, 원)</label>
-            <input type="number" id="extraIncentive" class="form-control" value="0" min="0" step="1000" />
+            <label class="form-label" for="extraIncentive">인센티브 (과세, 만원(수정/저장))</label>
+            <input type="number" id="extraIncentive" class="form-control" value="0" min="0" step="0.1" placeholder="예: 1.5 (15,000원)" />
           </div>
           <div class="form-group">
             <label class="form-label" for="extraTransport">교통비지원 (비과세, 원)</label>
@@ -1782,7 +1928,11 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '1.179';
+      const APP_VERSION = '0.5';
+      function normalizeCenterCode(code) {
+        const c = String(code || '').trim().toUpperCase();
+        return c === 'INC2' ? 'ICH2' : c;
+      }
 
       function escapeHtml(str) {
         if (str === null || str === undefined) return '';
@@ -2382,6 +2532,11 @@ function apiPushAll(payload) {
         centers: [],
         settings: {
           annualLeaveDay: 15,
+          annualLeaveEnabled: true,
+          punchInEnabled: true,
+          punchInAmountMan: 5,
+          lastQuitDate: '',
+          labBreakMode: 'break',
           centerDisplayMode: 'ko',
           sheetUrl: '',
           googleClientId: '',
@@ -2409,7 +2564,7 @@ function apiPushAll(payload) {
         }
         const CLS_CODES = new Set(['SCH1','SPA3','SSU1','NON1','SAM1','JAA1','BUC3','AYG1','GMP1','ISN2','ISN5','GUN1','DCH1','YAT1','NYJ2','NYJ3','ICH2','INC2','INC20','INC34','DOH2']);
         state.centers = state.centers.map((c) => {
-          const code = String((c && c.code) || '').toUpperCase();
+          const code = normalizeCenterCode(c && c.code);
           const corp = CLS_CODES.has(code) ? 'CLS' : (c.corp || 'CFS');
           const rawTemp = String((c && c.temp) || '').trim();
           const fallbackTemp = rawTemp || (corp === 'CLS' ? 'CLS상온' : '상온');
@@ -2419,7 +2574,7 @@ function apiPushAll(payload) {
             : (code === 'SSU1' || code === 'DCH1') ? 'CLS신선나우'
             : (corp === 'CLS' && (!rawTemp || rawTemp === '상온' || rawTemp === 'CLS_FC')) ? 'CLS상온'
             : (typeof inferCenterType === 'function' ? inferCenterType({ ...c, corp }) : fallbackTemp);
-          return { ...c, corp, temp: nextTemp };
+          return { ...c, code, corp, temp: nextTemp };
         });
 
         try {
@@ -2671,7 +2826,8 @@ function apiPushAll(payload) {
         const startTime = document.getElementById('workStartTime').value || '08:00';
         const endTime = document.getElementById('workEndTime').value || '18:00';
         const isHoliday = document.getElementById('workIsHoliday').checked;
-        const incentive = Math.max(0, Number(document.getElementById('workIncentive').value) || 0);
+        const incentiveMan = Math.max(0, Number(document.getElementById('workIncentive').value) || 0);
+        const incentive = Math.round(incentiveMan * 10000);
         const transport = Math.max(0, Number(document.getElementById('workTransport').value) || 0);
 
         syncAttendanceFlags(startTime, endTime);
@@ -2905,7 +3061,9 @@ function apiPushAll(payload) {
         const activeUser = state.settings.googleUser || (syncMeta.email ? { name: syncMeta.email.split('@')[0] || 'GAS 사용자', email: syncMeta.email } : null);
         if (activeUser && activeUser.email) {
           btn.classList.add('signed-in');
-          btn.textContent = `✓ ${activeUser.email}`;
+          const localPart = String(activeUser.email).split('@')[0] || 'i';
+          const masked = localPart.slice(0, 1) + '**';
+          btn.textContent = `${masked}님 로그아웃`;
         } else {
           btn.classList.remove('signed-in');
           btn.textContent = '구글 로그인';
@@ -2984,6 +3142,120 @@ function apiPushAll(payload) {
         return n.toLocaleString('ko-KR');
       }
 
+
+      const SHORT_SHIFT_KO = {
+        '주간조': '주간',
+        '주간숏': '주숏',
+        '오후조': '오후',
+        '오후숏': '후숏',
+        '심야조': '심야',
+        '심야숏': '야숏'
+      };
+      const SHORT_PROC_KO = {
+        IB: '입고',
+        OB: '출고',
+        HUB: '허브',
+        QC: '검품',
+        ICQA: '재고',
+        Auto: '자동',
+        AR: '반품'
+      };
+      const SHORT_PROC_EN = {
+        IB: 'IB',
+        OB: 'OB',
+        HUB: 'HB',
+        QC: 'QC',
+        ICQA: 'IQ',
+        Auto: 'AT',
+        AR: 'AR'
+      };
+      const SHORT_SHIFT_EN = {
+        '주간조': 'D',
+        '주간숏': 'DS',
+        '오후조': 'S',
+        '오후숏': 'SS',
+        '심야조': 'N',
+        '심야숏': 'NS'
+      };
+
+      function getCenterPortalUrl(record) {
+        const code = normalizeCodeToken(record && (record.centerCode || record.centerName)).toLowerCase();
+        const corp = String((record && record.corp) || '').toUpperCase();
+        if (code === 'sch1' || code === '서초1') return 'https://helper.coupangls.com/seoul/6222/';
+        if (corp === 'CLS') return '';
+        if (!code) return '';
+        return `https://coufc.coupang.com/${code}`;
+      }
+
+      function formatCompactCalendarEntry(record) {
+        const mode = state.settings.centerDisplayMode || 'ko';
+        const found = findCenterRecord(record);
+        const code = (found && found.code) || normalizeCodeToken(record.centerCode) || record.centerName || '-';
+        const name = (found && found.name) || record.centerName || code;
+        const shiftRaw = String((record && record.shift) || '').trim();
+        const procRaw = String((record && record.process) || '').trim();
+        const grossMan = ((Number(record && record.grossPay) || 0) / 10000).toFixed(1).replace(/\.0$/, '');
+        if (mode === 'en') {
+          const sCode = SHORT_SHIFT_EN[shiftRaw] || shiftRaw.slice(0, 1);
+          const pCode = SHORT_PROC_EN[procRaw] || (procRaw.toUpperCase() === 'ICQA' ? 'IQ' : procRaw.slice(0, 2).toUpperCase());
+          return { line1: code, line2: `${sCode} ${pCode}`.trim(), line3: grossMan };
+        }
+        const sKo = SHORT_SHIFT_KO[shiftRaw] || shiftRaw;
+        const pKo = SHORT_PROC_KO[procRaw] || (PROCESS_LABEL_KO[procRaw] || procRaw);
+        return { line1: name, line2: `${sKo} ${pKo}`.trim(), line3: grossMan };
+      }
+
+      function getMonthlyWorkDatesMap(allRecords) {
+        const byMonth = new Map();
+        allRecords.forEach((r) => {
+          if (!r || !r.date) return;
+          const ym = r.date.slice(0, 7);
+          if (!byMonth.has(ym)) byMonth.set(ym, []);
+          byMonth.get(ym).push(r.date);
+        });
+        const punch15Dates = new Set();
+        byMonth.forEach((dates) => {
+          const uniq = Array.from(new Set(dates)).sort();
+          if (uniq.length >= 15) punch15Dates.add(uniq[14]);
+        });
+        return punch15Dates;
+      }
+
+      function getAnnualLeaveGroupOverlay(year, monthIdx, allRecords) {
+        const enabled = state.settings.annualLeaveEnabled !== false;
+        const leaveDay = Number(state.settings.annualLeaveDay) || 0;
+        if (!enabled || !leaveDay) return { dateToGroup: new Map(), groups: [] };
+        const workedSet = new Set(allRecords.map((r) => r.date));
+        const ym = `${year}-${pad2(monthIdx + 1)}`;
+        const dateToGroup = new Map();
+        const reqDays = leaveDay >= 15 ? 2 : 3;
+        const targetDates = [];
+        for (let d = new Date(year, monthIdx, 1); d.getDate() <= leaveDay; d.setDate(d.getDate() + 1)) {
+          targetDates.push(toDateStr(d));
+        }
+        const doneCount = targetDates.filter((dt) => workedSet.has(dt)).length;
+        const status = doneCount >= reqDays ? 'done' : 'pending';
+        targetDates.forEach((dt) => dateToGroup.set(dt, { reqDays, doneCount, status, ym }));
+        return { dateToGroup, groups: [{ ym, reqDays, doneCount, status, dates: targetDates }] };
+      }
+
+      function computeAnnualLeaveAllowanceForMonth(year, monthIdx, allRecords) {
+        const enabled = state.settings.annualLeaveEnabled !== false;
+        const leaveDay = Number(state.settings.annualLeaveDay) || 0;
+        if (!enabled || !leaveDay) return { qualified: false, amount: 0, avgHours: 0, rate: 0 };
+        const targetDates = [];
+        for (let d = new Date(year, monthIdx, 1); d.getDate() <= leaveDay; d.setDate(d.getDate() + 1)) {
+          targetDates.push(toDateStr(d));
+        }
+        const reqDays = leaveDay >= 15 ? 2 : 3;
+        const matched = allRecords.filter((r) => targetDates.includes(r.date));
+        if (matched.length < reqDays) return { qualified: false, amount: 0, avgHours: 0, rate: 0 };
+        const totalHours = matched.reduce((s, r) => s + (Number(r.actualHours) || 0), 0);
+        const avgHours = totalHours / matched.length;
+        const rate = getEffectiveHourlyRate(year, (matched[0].corp || 'CFS'), 'IB');
+        return { qualified: true, amount: Math.round(avgHours * rate), avgHours, rate };
+      }
+
       function renderCalendar() {
         const year = state.calYear;
         const month = state.calMonth;
@@ -2998,8 +3270,12 @@ function apiPushAll(payload) {
         const todayStr = toDateStr(new Date());
         const holidays = new Set(KR_HOLIDAYS[year] || []);
         const leaveDay = Number(state.settings.annualLeaveDay) || 0;
+        const annualEnabled = state.settings.annualLeaveEnabled !== false;
+        const punchInEnabled = state.settings.punchInEnabled !== false;
         const allRecords = getAllRecords();
         const recordMap = new Map(allRecords.map((r) => [r.date, r]));
+        const punch15Dates = punchInEnabled ? getMonthlyWorkDatesMap(allRecords) : new Set();
+        const annualOverlay = getAnnualLeaveGroupOverlay(year, month, allRecords);
         function getDayShifts(rec) {
           if (!rec) return [];
           const extras = Array.isArray(rec.extraShifts) ? rec.extraShifts : [];
@@ -3023,12 +3299,16 @@ function apiPushAll(payload) {
             const td = document.createElement('td');
             const isOtherMonth = cellDate.getMonth() !== month;
             const dow = cellDate.getDay();
+            const grpInfo = !isOtherMonth ? annualOverlay.dateToGroup.get(dateStr) : null;
+            const isPunch15 = punchInEnabled && punch15Dates.has(dateStr);
             td.className = 'cal-cell'
               + (isOtherMonth ? ' other-month' : '')
               + (dow === 0 ? ' sun' : '')
               + (dow === 6 ? ' sat' : '')
               + (dateStr === todayStr ? ' today' : '')
-              + (leaveDay > 0 && cellDate.getDate() === leaveDay && !isOtherMonth ? ' annual-leave' : '');
+              + (annualEnabled && leaveDay > 0 && cellDate.getDate() === leaveDay && !isOtherMonth ? ' annual-leave' : '')
+              + (isPunch15 ? ' punch-in-15' : '')
+              + (grpInfo ? (grpInfo.status === 'done' ? ' annual-group-done' : ' annual-group-pending') : '');
             td.dataset.date = dateStr;
 
             const topDiv = document.createElement('div');
@@ -3038,7 +3318,16 @@ function apiPushAll(payload) {
             daySpan.textContent = String(cellDate.getDate());
             topDiv.appendChild(daySpan);
 
-            if (leaveDay > 0 && cellDate.getDate() === leaveDay && !isOtherMonth) {
+            const grpBadgeInfo = !isOtherMonth ? annualOverlay.dateToGroup.get(dateStr) : null;
+            if (punchInEnabled && punch15Dates.has(dateStr)) {
+              const p = document.createElement('span'); p.className = 'punch-in-badge'; p.textContent = 'P15'; topDiv.appendChild(p);
+            }
+            if (grpBadgeInfo) {
+              const g = document.createElement('span');
+              g.className = 'annual-group-chip' + (grpBadgeInfo.status === 'done' ? ' done' : '');
+              g.textContent = String(grpBadgeInfo.reqDays);
+              topDiv.appendChild(g);
+            } else if (annualEnabled && leaveDay > 0 && cellDate.getDate() === leaveDay && !isOtherMonth) {
               const b = document.createElement('span'); b.className = 'badge-leave'; b.textContent = '연차기준'; topDiv.appendChild(b);
             } else if (holidays.has(dateStr)) {
               const b = document.createElement('span'); b.className = 'badge-holiday'; b.textContent = '공휴일'; topDiv.appendChild(b);
@@ -3055,15 +3344,14 @@ function apiPushAll(payload) {
                 const isManualConfirmed = Boolean(sh.grossPayManual) || (sh.wageStatus === 'MANUAL_CONFIRMED');
                 const isWarn = !isManualConfirmed && sh.wageStatus && sh.wageStatus !== 'OK' && sh.wageStatus !== 'HOURLY_FALLBACK';
                 entry.className = 'cal-entry clickable-shift' + (isCls ? ' cls' : '') + (isWarn ? ' warn' : '');
+                const compact = formatCompactCalendarEntry(sh);
                 const l1 = document.createElement('div'); l1.className = 'cal-line-1';
-                l1.textContent = formatCenterMainLabel(sh);
+                l1.textContent = compact.line1;
                 const l2 = document.createElement('div'); l2.className = 'cal-line-2';
-                l2.textContent = formatShiftLine(sh);
-                const l3 = document.createElement('div'); l3.className = 'cal-line-3';
-                l3.textContent = formatDetailFirstLine(sh);
-                const l4 = document.createElement('div'); l4.className = 'cal-line-4';
-                l4.textContent = isWarn ? '임금확인필요' : formatWon(sh.grossPay);
-                entry.appendChild(l1); entry.appendChild(l2); entry.appendChild(l3); entry.appendChild(l4);
+                l2.textContent = compact.line2;
+                const l3 = document.createElement('div'); l3.className = 'cal-line-4';
+                l3.textContent = isWarn ? '확인필요' : compact.line3;
+                entry.appendChild(l1); entry.appendChild(l2); entry.appendChild(l3);
                 if (shIdx > 0) {
                   entry.title = '클릭하여 추가근무 수정';
                   entry.addEventListener('click', (ev) => {
@@ -3139,10 +3427,16 @@ function apiPushAll(payload) {
         const totalGross = monthRecs.reduce((s, r) => s + (Number(r.grossPay) || 0) + sumRecordExtras(r, 'grossPay'), 0) + totalWeeklyHoliday;
         const totalNet = monthRecs.reduce((s, r) => s + (Number(r.netPay) || 0) + sumRecordExtras(r, 'netPay'), 0) + totalWeeklyHoliday;
 
+        const punchInEnabledStat = state.settings.punchInEnabled !== false;
+        const punchInAmt = (punchInEnabledStat && monthRecs.length >= 15) ? (Number(state.settings.punchInAmountMan) || 0) * 10000 : 0;
+        const annualStat = computeAnnualLeaveAllowanceForMonth(year, month, allRecords);
+        const annualAmt = annualStat.qualified ? annualStat.amount : 0;
+        const adjGross = totalGross + punchInAmt + annualAmt;
+        const adjNet = totalNet + punchInAmt + annualAmt;
         document.getElementById('monthlyStatsGrid').innerHTML = `
-          <div class="stat-box"><div class="stat-label">월간 총 근무시간</div><div class="stat-value">${totalHours.toFixed(1)}시간</div><div class="stat-note">총 ${monthRecs.length}일 근무</div></div>
-          <div class="stat-box"><div class="stat-label">월간 총 세전 (주휴 포함)</div><div class="stat-value primary">${formatWon(totalGross)}</div><div class="stat-note">예상 주휴수당 ${formatWon(totalWeeklyHoliday)}</div></div>
-          <div class="stat-box"><div class="stat-label">월간 총 세후</div><div class="stat-value success">${formatWon(totalNet)}</div><div class="stat-note">일별 4대보험 기준 합산</div></div>
+          <div class="stat-box"><div class="stat-label">월간 총 근무시간</div><div class="stat-value">${totalHours.toFixed(1)}시간</div><div class="stat-note">총 ${monthRecs.length}일 근무${punchInAmt > 0 ? ` · 펀치인 ${formatWon(punchInAmt)}` : ''}</div></div>
+          <div class="stat-box"><div class="stat-label">월간 총 세전 (주휴·만근 포함)</div><div class="stat-value primary">${formatWon(adjGross)}</div><div class="stat-note">주휴 ${formatWon(totalWeeklyHoliday)} · 만근 ${formatWon(annualAmt)}</div></div>
+          <div class="stat-box"><div class="stat-label">월간 총 세후 (주휴·만근 포함)</div><div class="stat-value success">${formatWon(adjNet)}</div><div class="stat-note">${annualAmt > 0 ? `만근연차수당 ${formatWon(annualAmt)} (해당 만근연차수당은 차달에 입금됩니다)` : '일별 4대보험 기준 합산'}</div></div>
         `;
         const ranked = rankCenters(monthRecs);
         const rankEl = document.getElementById('monthlyCenterRank');
@@ -3210,7 +3504,7 @@ function apiPushAll(payload) {
           return `
             <div class="accordion-item">
               <button type="button" class="accordion-header" data-acc-toggle>
-                <div class="acc-title">${rankBadge}<span class="tag ${item.corp.startsWith('CLS') ? 'tag-cls' : 'tag-cfs'}">${escapeHtml(item.corp)}</span><span>${escapeHtml(item.label)}(${totalDays}일 ${sharePct}%)</span></div>
+                <div class="acc-title">${rankBadge}<span class="tag ${item.corp.startsWith('CLS') ? 'tag-cls' : 'tag-cfs'}">${escapeHtml(item.corp)}</span><span>${escapeHtml(item.label)}(${totalDays}일 ${sharePct}%)</span>${(() => { const url = getCenterPortalUrl({ centerCode: item.key, centerName: item.label, corp: item.corp }); if (!url) return ''; const isClsLink = item.corp.startsWith('CLS'); return `<a class="center-portal-link ${isClsLink ? 'cls-link' : ''}" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();">🌐 홈</a>`; })()}</div>
                 <div class="acc-meta">${metaHtml}<span class="acc-chevron">▼</span></div>
               </button>
               <div class="accordion-body"><table class="shift-table"><thead><tr><th>근무일</th><th>공정</th><th>세부공정</th><th>시간</th><th>세전</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
@@ -3745,7 +4039,7 @@ function apiPushAll(payload) {
           startEl.value = existing.startTime || state.baseStartTime; endEl.value = existing.endTime || state.baseEndTime;
           startEl.readOnly = !(state.isEarlyStart || state.isLateStart); endEl.readOnly = !(state.isOvertime || state.isEarlyLeave);
           document.getElementById('workIsHoliday').checked = Boolean(existing.isHoliday);
-          document.getElementById('workIncentive').value = existing.incentive || 0;
+          document.getElementById('workIncentive').value = existing.incentive ? Number((Number(existing.incentive) / 10000).toFixed(4)) : 0;
           document.getElementById('workTransport').value = existing.transport || 0;
           state.grossPayManuallyEdited = Boolean(existing.grossPayManual); state.netPayManuallyEdited = Boolean(existing.netPayManual);
           document.getElementById('workGrossPay').value = existing.grossPay || 0; document.getElementById('workNetPay').value = existing.netPay || 0;
@@ -3869,7 +4163,7 @@ function apiPushAll(payload) {
         const corp = rawCenter.includes('CLS') || rawCenter.includes('TW1') ? 'CLS' : 'CFS';
         const breakHrs = getBreakHours(corp, shift);
         const actualHours = Number(Math.max(0, calcDurationHours(startTime, endTime) - breakHrs).toFixed(2));
-        const inc = Math.max(0, Number(document.getElementById('extraIncentive').value) || 0);
+        const inc = Math.round(Math.max(0, Number(document.getElementById('extraIncentive').value) || 0) * 10000);
         const tr = Math.max(0, Number(document.getElementById('extraTransport').value) || 0);
         const gross = Math.max(0, Number(document.getElementById('extraGrossPay').value) || 0);
         document.getElementById('extraBreakHint').textContent = `휴게시간: ${breakHrs}시간 (${corp})`;
@@ -3917,7 +4211,7 @@ function apiPushAll(payload) {
             document.getElementById('extraStartTime').value = target.startTime || '17:00';
             document.getElementById('extraEndTime').value = target.endTime || '03:00';
             document.getElementById('extraIsHoliday').checked = Boolean(target.isHoliday);
-            document.getElementById('extraIncentive').value = target.incentive || 0;
+            document.getElementById('extraIncentive').value = target.incentive ? Number((Number(target.incentive) / 10000).toFixed(4)) : 0;
             document.getElementById('extraTransport').value = target.transport || 0;
             const baseGross = Math.max(0, (Number(target.grossPay) || 0) - (Number(target.incentive) || 0) - (Number(target.transport) || 0));
             document.getElementById('extraGrossPay').value = baseGross;
@@ -3991,6 +4285,16 @@ function apiPushAll(payload) {
         const corpFilter = (corpSelect.value === 'CLS') ? 'CLS' : 'CFS';
         corpSelect.value = corpFilter;
         const queryDate = parseDateStr(queryDateStr);
+        const breakMode = state.settings.labBreakMode || 'break';
+        const lastQuitDate = state.settings.lastQuitDate || '';
+        document.getElementById('btnLabBreakYes')?.classList.toggle('active', breakMode === 'break');
+        document.getElementById('btnLabBreakNo')?.classList.toggle('active', breakMode === 'nobreak');
+        const quitCap = document.getElementById('labLastQuitCaption');
+        if (quitCap) {
+          quitCap.textContent = lastQuitDate
+            ? `설정된 최근 퇴사일: ${lastQuitDate} (${breakMode === 'nobreak' ? '단절기간 미산입·이전조건 승계' : '단절조건 적용'})`
+            : `설정된 최근 퇴사일: 없음 (${breakMode === 'nobreak' ? '미단절조건' : '단절조건'})`;
+        }
 
         const allRecords = getAllRecords().filter((r) => {
           if (!r || !r.date) return false;
@@ -4232,7 +4536,7 @@ function apiPushAll(payload) {
           const corp = (matchedCenter && matchedCenter.corp) || (rawCenter.toUpperCase().includes('CLS') || rawCenter.toUpperCase().includes('TW1') ? 'CLS' : 'CFS');
           const breakHrs = getBreakHours(corp, shift);
           const actualHours = Number(Math.max(0, calcDurationHours(startTime, endTime) - breakHrs).toFixed(2));
-          const incentive = Math.max(0, Number(document.getElementById('extraIncentive').value) || 0);
+          const incentive = Math.round(Math.max(0, Number(document.getElementById('extraIncentive').value) || 0) * 10000);
           const transport = Math.max(0, Number(document.getElementById('extraTransport').value) || 0);
           const baseGrossInput = Math.max(0, Number(document.getElementById('extraGrossPay').value) || 0);
           const grossPay = baseGrossInput + incentive + transport;
@@ -4310,6 +4614,50 @@ function apiPushAll(payload) {
           };
           saveWages();
           showToast(`${sy}년 기준시급이 저장되었습니다.`, 'success');
+        });
+
+
+        const togglePunchEl = document.getElementById('togglePunchInEnabled');
+        const toggleAnnualEl = document.getElementById('toggleAnnualLeaveEnabled');
+        if (togglePunchEl) togglePunchEl.checked = state.settings.punchInEnabled !== false;
+        if (toggleAnnualEl) toggleAnnualEl.checked = state.settings.annualLeaveEnabled !== false;
+        const punchAmtEl = document.getElementById('inputPunchInAmountMan');
+        if (punchAmtEl) punchAmtEl.value = state.settings.punchInAmountMan ?? 5;
+        const quitDateEl = document.getElementById('inputLastQuitDate');
+        if (quitDateEl) quitDateEl.value = state.settings.lastQuitDate || '';
+
+        document.getElementById('btnSavePunchIn')?.addEventListener('click', () => {
+          state.settings.punchInEnabled = Boolean(document.getElementById('togglePunchInEnabled')?.checked);
+          state.settings.punchInAmountMan = Math.max(0, Number(document.getElementById('inputPunchInAmountMan')?.value) || 0);
+          saveSettings();
+          renderCalendar();
+          showToast('펀치인 설정이 저장되었습니다.', 'success');
+        });
+        document.getElementById('togglePunchInEnabled')?.addEventListener('change', (e) => {
+          state.settings.punchInEnabled = Boolean(e.target.checked);
+          saveSettings();
+          renderCalendar();
+        });
+        document.getElementById('toggleAnnualLeaveEnabled')?.addEventListener('change', (e) => {
+          state.settings.annualLeaveEnabled = Boolean(e.target.checked);
+          saveSettings();
+          renderCalendar();
+        });
+        document.getElementById('btnSaveLastQuitDate')?.addEventListener('click', () => {
+          state.settings.lastQuitDate = document.getElementById('inputLastQuitDate')?.value || '';
+          saveSettings();
+          if (state.view === 'lab') renderLabView();
+          showToast('최근 퇴사일이 저장되었습니다.', 'success');
+        });
+        document.querySelectorAll('[data-lab-break]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const mode = btn.dataset.labBreak === 'nobreak' ? 'nobreak' : 'break';
+            state.settings.labBreakMode = mode;
+            saveSettings();
+            document.getElementById('btnLabBreakYes')?.classList.toggle('active', mode === 'break');
+            document.getElementById('btnLabBreakNo')?.classList.toggle('active', mode === 'nobreak');
+            renderLabView();
+          });
         });
 
         document.getElementById('btnSaveLeaveDay').addEventListener('click', () => {
@@ -4477,7 +4825,7 @@ function apiPushAll(payload) {
             isEarlyStart: state.isEarlyStart, isLateStart: state.isLateStart, isOvertime: state.isOvertime, isEarlyLeave: state.isEarlyLeave,
             baseHours: calc.baseHours, actualHours: calc.actualHours,
             isHoliday: document.getElementById('workIsHoliday').checked,
-            incentive: Math.max(0, Number(document.getElementById('workIncentive').value) || 0),
+            incentive: Math.round(Math.max(0, Number(document.getElementById('workIncentive').value) || 0) * 10000),
             transport: Math.max(0, Number(document.getElementById('workTransport').value) || 0),
             basePay: calc.basePay, extraPay: calc.extraPay, deductionPay: calc.deductionPay || 0, weeklyHolidayAllowance: calc.weeklyHolidayAllowance,
             grossPay: Math.max(0, Number(document.getElementById('workGrossPay').value) || 0),
