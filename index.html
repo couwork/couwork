@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v0.52 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v0.53 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -267,10 +267,7 @@
     .cal-cell:hover { border-color: var(--primary); background: #f8fbff; }
     .cal-cell.other-month { background: #f8fafc; opacity: 0.55; }
     .cal-cell.today { border: 2px solid var(--primary); }
-    .cal-cell.annual-leave {
-      background: #fffbeb;
-      border-color: #fbbf24;
-    }
+    .cal-cell.annual-leave { background: #ffffff; }
     .cal-cell-top {
       display: flex;
       align-items: center;
@@ -869,16 +866,8 @@
       color: #334155;
       border: 1px solid #94a3b8;
     }
-    .cal-cell.annual-group-pending {
-      outline: 2.5px solid #ef4444;
-      outline-offset: -2px;
-      z-index: 2;
-    }
-    .cal-cell.annual-group-done {
-      outline: 2.5px solid #eab308;
-      outline-offset: -2px;
-      z-index: 2;
-    }
+    .cal-cell.annual-group-pending { }
+    .cal-cell.annual-group-done { }
     .annual-group-chip {
       display: inline-flex;
       align-items: center;
@@ -960,7 +949,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v0.52</span>
+        <span class="brand-ver" id="appVersionBadge">v0.53</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1241,7 +1230,11 @@
                 <span>표시</span>
               </label>
             </label>
-            <div style="display:flex; gap:8px;">
+            <div style="display:flex; gap:8px; align-items:center;">
+              <select id="selectAnnualLeaveCorp" class="form-control" style="max-width:105px;" aria-label="만근연차 법인 선택">
+                <option value="CFS">CFS</option>
+                <option value="CLS">CLS</option>
+              </select>
               <input type="number" id="inputAnnualLeaveDay" class="form-control" min="1" max="31" placeholder="예: 15 (미입력 시 해제)" />
               <button type="button" class="btn btn-primary" id="btnSaveLeaveDay">수정/저장</button>
             </div>
@@ -1294,7 +1287,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v0.52')
+      .setTitle('CouWork v0.53')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1937,7 +1930,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '0.52';
+      const APP_VERSION = '0.53';
       function normalizeCenterCode(code) {
         const c = String(code || '').trim().toUpperCase();
         return c === 'INC2' ? 'ICH2' : c;
@@ -2542,6 +2535,7 @@ function apiPushAll(payload) {
         settings: {
           annualLeaveDay: 15,
           annualLeaveEnabled: true,
+          annualLeaveCorp: 'CFS',
           punchInEnabled: true,
           punchInAmountMan: 5,
           lastQuitDate: '',
@@ -3682,6 +3676,8 @@ function apiPushAll(payload) {
         document.getElementById('wageCfsHub').value = w.cfsHub;
         document.getElementById('wageCls').value = w.cls;
         document.getElementById('inputAnnualLeaveDay').value = state.settings.annualLeaveDay || '';
+        const leaveCorpEl = document.getElementById('selectAnnualLeaveCorp');
+        if (leaveCorpEl) leaveCorpEl.value = (state.settings.annualLeaveCorp === 'CLS') ? 'CLS' : 'CFS';
         document.getElementById('inputSheetUrl').value = state.settings.sheetUrl || '';
 
         const mode = state.settings.centerDisplayMode || 'ko';
@@ -4760,6 +4756,11 @@ function apiPushAll(payload) {
           });
         });
 
+        document.getElementById('selectAnnualLeaveCorp')?.addEventListener('change', (e) => {
+          state.settings.annualLeaveCorp = (e.target.value === 'CLS') ? 'CLS' : 'CFS';
+          saveSettings();
+          renderCalendar();
+        });
         document.getElementById('btnSaveLeaveDay').addEventListener('click', () => {
           const raw = document.getElementById('inputAnnualLeaveDay').value;
           const dayVal = raw ? Math.min(31, Math.max(1, Number(raw))) : 0;
@@ -5268,6 +5269,67 @@ function apiPushAll(payload) {
           reader.readAsText(file);
           e.target.value = '';
         });
+      }
+
+      
+      function renderWeeklyAnnualLeaveHtml(year, month, weekDates, weekRecs, allRecords, holidays) {
+        const enabled = state.settings.annualLeaveEnabled !== false;
+        const leaveDay = Number(state.settings.annualLeaveDay) || 0;
+        if (!enabled || !leaveDay) return '';
+
+        const targetCorp = (state.settings.annualLeaveCorp === 'CLS') ? 'CLS' : 'CFS';
+        const hasBaseInWeek = weekDates.some((d) => {
+          const dt = parseDateStr(d);
+          return dt.getFullYear() === year && dt.getMonth() === month && dt.getDate() === leaveDay;
+        });
+
+        if (!hasBaseInWeek) {
+          const monthWeekdayHolidays = new Set(
+            (holidays || []).filter((hStr) => {
+              const hd = parseDateStr(hStr);
+              return hd.getFullYear() === year && hd.getMonth() === month && hd.getDay() !== 0 && hd.getDay() !== 6;
+            })
+          );
+          const weekHolidayCount = weekDates.filter((d) => {
+            const dt = parseDateStr(d);
+            return dt.getFullYear() === year && dt.getMonth() === month && monthWeekdayHolidays.has(d);
+          }).length;
+          const denom = Math.max(1, 5 - weekHolidayCount);
+          const done = weekRecs.filter((r) => (r.corp || 'CFS') === targetCorp).length;
+          return `<div style="margin-top:4px; font-size:11px; color:var(--text-muted); font-weight:600;">만근 ${done}/${denom}일 달성중</div>`;
+        }
+
+        const ymPrefix = `${year}-${pad2(month + 1)}-`;
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const clampedDay = Math.min(leaveDay, daysInMonth);
+        const beforeSet = new Set();
+        for (let day = 1; day <= clampedDay; day++) beforeSet.add(`${ymPrefix}${pad2(day)}`);
+        const afterSet = new Set();
+        for (let day = clampedDay + 1; day <= daysInMonth; day++) afterSet.add(`${ymPrefix}${pad2(day)}`);
+
+        const corpDates = new Set(
+          (allRecords || []).filter((r) => (r.corp || 'CFS') === targetCorp).map((r) => r.date)
+        );
+        const beforeDone = Array.from(beforeSet).filter((d) => corpDates.has(d)).length;
+        const afterDone = Array.from(afterSet).filter((d) => corpDates.has(d)).length;
+
+        const beforeText = beforeDone >= 2
+          ? `${clampedDay}일까지 ${beforeDone}/2일 근무완료 · 만근달성완료`
+          : `${clampedDay}일까지 ${beforeDone}/2일 근무완료 (${Math.max(0, 2 - beforeDone)}일 근무필요)`;
+
+        let afterText = '';
+        if (afterSet.size > 0) {
+          if (afterDone >= 3) afterText = `${clampedDay}일부터 ${afterDone}/3근무완료 · 만근완료`;
+          else if (afterDone === 0) afterText = `${clampedDay}일부터 0/3 근무필요`;
+          else afterText = `${clampedDay}일부터 ${afterDone}/3근무완료`;
+        }
+
+        return `
+          <div style="margin-top:4px; font-size:11px; color:var(--text-sub); font-weight:700; display:flex; flex-wrap:wrap; gap:10px;">
+            <span>[${escapeHtml(targetCorp)} 기준일 ${clampedDay}일] ${escapeHtml(beforeText)}</span>
+            ${afterText ? `<span>· ${escapeHtml(afterText)}</span>` : ''}
+          </div>
+        `;
       }
 
       function init() {
