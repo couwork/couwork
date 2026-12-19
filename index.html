@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CouWork v0.54 - 쿠팡 근무 및 급여 관리</title>
+  <title>CouWork v0.55 - 쿠팡 근무 및 급여 관리</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -949,7 +949,7 @@
       <div class="brand">
         <span class="brand-icon">C</span>
         <span>CouWork</span>
-        <span class="brand-ver" id="appVersionBadge">v0.54</span>
+        <span class="brand-ver" id="appVersionBadge">v0.55</span>
       </div>
       <nav class="nav-bar" aria-label="주요 메뉴">
         <button type="button" class="nav-btn active" data-nav="main">메인</button>
@@ -1031,7 +1031,7 @@
         <ul>
           <li>사원님들 개인 데이터는 개인 구글 계정및 로컬(사용PC, Mobile 기기)에 저장되며, 본인이외에는 열람할 수 없습니다.</li>
           <li>couwork는 개발목업이며, 데이터 보존을 책임지지않습니다.</li>
-          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-19 02:45 KST</span></li>
+          <li>최종업데이트시간: <span id="lastUpdatedTimeText">2026-12-20 00:31 KST</span></li>
         </ul>
       </footer>
     </section>
@@ -1287,7 +1287,7 @@ function doGet(e) {
   const mode = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.mode) || 'status';
   if (mode === 'app') {
     return HtmlService.createHtmlOutputFromFile('Index')
-      .setTitle('CouWork v0.54')
+      .setTitle('CouWork v0.55')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const info = apiGetSessionInfo('');
@@ -1930,7 +1930,7 @@ function apiPushAll(payload) {
   <script>
     (function () {
       'use strict';
-      const APP_VERSION = '0.54';
+      const APP_VERSION = '0.55';
       function normalizeCenterCode(code) {
         const c = String(code || '').trim().toUpperCase();
         return c === 'INC2' ? 'ICH2' : c;
@@ -3355,9 +3355,9 @@ function apiPushAll(payload) {
               + (dow === 0 ? ' sun' : '')
               + (dow === 6 ? ' sat' : '')
               + (dateStr === todayStr ? ' today' : '')
-              + (annualEnabled && leaveDay > 0 && cellDate.getDate() === leaveDay && !isOtherMonth ? ' annual-leave' : '')
+              
               + (isPunch15 ? ' punch-in-15' : '')
-              + (grpInfo ? (grpInfo.status === 'done' ? ' annual-group-done' : ' annual-group-pending') : '');
+              ;
             td.dataset.date = dateStr;
 
             const topDiv = document.createElement('div');
@@ -3367,19 +3367,11 @@ function apiPushAll(payload) {
             daySpan.textContent = String(cellDate.getDate());
             topDiv.appendChild(daySpan);
 
-            const grpBadgeInfo = !isOtherMonth ? annualOverlay.dateToGroup.get(dateStr) : null;
             if (punchInEnabled && punch15Dates.has(dateStr)) {
               const isEnCal = (state.settings.lang === 'en') || ((document.documentElement.lang || '').toLowerCase().startsWith('en'));
               const p = document.createElement('span'); p.className = 'punch-in-badge'; p.textContent = isEnCal ? 'Punch In' : '펀치인'; topDiv.appendChild(p);
             }
-            if (grpBadgeInfo) {
-              const g = document.createElement('span');
-              g.className = 'annual-group-chip' + (grpBadgeInfo.status === 'done' ? ' done' : '');
-              g.textContent = String(grpBadgeInfo.reqDays);
-              topDiv.appendChild(g);
-            } else if (annualEnabled && leaveDay > 0 && cellDate.getDate() === leaveDay && !isOtherMonth) {
-              const b = document.createElement('span'); b.className = 'badge-leave'; b.textContent = '연차기준'; topDiv.appendChild(b);
-            } else if (holidays.has(dateStr)) {
+            if (holidays.has(dateStr)) {
               const b = document.createElement('span'); b.className = 'badge-holiday'; b.textContent = '공휴일'; topDiv.appendChild(b);
             }
             td.appendChild(topDiv);
@@ -3447,10 +3439,26 @@ function apiPushAll(payload) {
             + weekRecs.reduce((s, r) => s + (Array.isArray(r.extraShifts) ? r.extraShifts.reduce((es, er) => es + (Number(er.netPay) || 0), 0) : 0), 0)
             + wkCorpHoliday;
           const wkCenters = rankCenters(weekRecs);
-          const isAnnualWeek = weekDates.some((d) => annualOverlay.dateToGroup.has(d));
-          const wkProgressHtml = (!isAnnualWeek && weekRecs.length > 0 && weekRecs.length < 5)
-            ? `<div style="margin-top:3px; font-size:11px; color:var(--text-muted); font-weight:600;">${weekRecs.length}/5일 달성</div>`
-            : '';
+          const workedDateSet = new Set(weekRecs.map((r) => r.date));
+          const isWeekdayWorkable = (dStr) => {
+            const dt = parseDateStr(dStr);
+            const dow = dt.getDay();
+            return dow !== 0 && dow !== 6 && !holidays.has(dStr);
+          };
+          const countWorkable = (datesArr) => datesArr.filter(isWeekdayWorkable).length;
+          const countWorked = (datesArr) => datesArr.filter((dStr) => workedDateSet.has(dStr)).length;
+          const formatGoalText = (labelPrefix, datesArr) => {
+            const req = countWorkable(datesArr);
+            const done = countWorked(datesArr);
+            if (req <= 0) return `${labelPrefix} 소정근무일 없음`;
+            if (done >= req) return `${labelPrefix} ${done}/${req}일 만근달성`;
+            if (done === 0) return `${labelPrefix} ${req}일 근무필요`;
+            return `${labelPrefix} ${done}/${req}일 근무필요`;
+          };
+
+          // v0.55: 월 경계를 넘더라도 한 주(일~토) 단위로 만근 달성 여부를 판정
+          const goalHtml = `<div style="margin-top:4px; font-size:11px; font-weight:700; color:var(--text-sub);">${escapeHtml(formatGoalText('주간', weekDates))}</div>`;
+
           summaryTd.innerHTML = `
             <div class="week-summary-flex">
               <span class="ws-item"><span class="ws-label">주간 근무</span><span class="ws-val">${wkHours.toFixed(1)}시간 (${weekRecs.length}일)</span></span>
@@ -3458,7 +3466,7 @@ function apiPushAll(payload) {
               <span class="ws-item"><span class="ws-label">주간 세후</span><span class="ws-val green">${formatWon(wkNet)}</span></span>
               <span class="ws-item"><span class="ws-label">센터</span><span class="ws-val">${escapeHtml(wkCenters.map((c) => c.label).join(', ') || '-')}</span></span>
             </div>
-            ${wkProgressHtml}
+            ${goalHtml}
           `;
           summaryTr.appendChild(summaryTd);
           tbody.appendChild(summaryTr);
